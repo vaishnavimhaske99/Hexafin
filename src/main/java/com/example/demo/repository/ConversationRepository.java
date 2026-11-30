@@ -20,4 +20,5 @@ public interface ConversationRepository
     // Get all conversations of a user
     List<Conversation> findByUserOne_IdOrUserTwo_IdOrderByCreatedAtDesc(
             Long userOneId, Long userTwoId);
+    boolean existsByUserOne_IdOrUserTwo_Id(Long userOneId, Long userTwoId);
 }

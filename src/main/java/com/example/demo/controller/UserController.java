@@ -1,3 +1,4 @@
+
 package com.example.demo.controller;
 
 import java.util.List;
@@ -24,73 +25,108 @@ public class UserController {
         this.userService = userService;
     }
 
-    // 🔥 ADMIN only - create user
+    // ADMIN - Add User
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public UserResponseDTO createUser(@RequestBody UserRequestDTO request) {
+    public UserResponseDTO createUser(
+            @Valid @RequestBody UserRequestDTO request) {
         return userService.createUser(request);
     }
 
-    // 🔥 Any logged-in user - own profile
+    // Logged-in User - Own Profile
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")
     public UserResponseDTO getMyProfile(Authentication authentication) {
+
         Object principal = authentication.getPrincipal();
+
         if (!(principal instanceof User)) {
-            throw new IllegalStateException("Authenticated principal is not a User object");
+            throw new IllegalStateException(
+                    "Authenticated principal is not a User object");
         }
+
         User loggedInUser = (User) principal;
+
         return userService.getUserById(loggedInUser.getId());
     }
 
-    // 🔥 ADMIN, MANAGER, TEAM_LEAD - team members under a given team lead
+    // ADMIN, MANAGER, TEAM_LEAD - Users by Reporting Manager
     @GetMapping("/reports-to/{teamLeadId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
-    public List<UserResponseDTO> getUsersByReportsTo(@PathVariable Long teamLeadId) {
+    public List<UserResponseDTO> getUsersByReportsTo(
+            @PathVariable Long teamLeadId) {
         return userService.findByReportsToId(teamLeadId);
     }
- // UserController.java मध्ये हे ऍड करा:
 
-    @PutMapping("/{id}/deactivate")
-    @PreAuthorize("hasRole('ADMIN')") // फक्त ॲडमिन करू शकतो
-    public UserResponseDTO deactivateUser(
-            @PathVariable Long id,
-            @RequestParam(required = false, defaultValue = "No Reason") String reason) {
-        return userService.deactivateUser(id, reason);
-    }
-
-    @PutMapping("/{id}/reactivate")
-    @PreAuthorize("hasRole('ADMIN')")
-    public UserResponseDTO reactivateUser(@PathVariable Long id) {
-        return userService.reactivateUser(id);
-    }
-    // 🔥 MANAGER - team members
+    // ADMIN, MANAGER, TEAM_LEAD - Team Members
     @GetMapping("/team")
-    @PreAuthorize("hasRole('MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
     public List<UserResponseDTO> getManagerTeam() {
         return userService.getManagerTeam();
     }
 
-    // 🔥 ADMIN, MANAGER, TEAM_LEAD - view user by ID
-    @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
-    public UserResponseDTO getUserById(@PathVariable Long id) {
-        return userService.getUserById(id);
-    }
-
-    // 🔥 ADMIN, MANAGER, TEAM_LEAD - list all users
+    // ADMIN, MANAGER, TEAM_LEAD - View All Users
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
     public List<UserResponseDTO> getAllUsers() {
         return userService.getAllUsers();
     }
 
-    // 🔥 ADMIN only - update hierarchy
+    // ADMIN, MANAGER, TEAM_LEAD - View User by ID
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+    public UserResponseDTO getUserById(@PathVariable Long id) {
+        return userService.getUserById(id);
+    }
+
+    // ADMIN - Edit User Details
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponseDTO updateUser(
+            @PathVariable Long id,
+            @Valid @RequestBody UserRequestDTO request) {
+        return userService.updateUser(id, request);
+    }
+
+    // ADMIN - Change User Role
+    @PutMapping("/{id}/role")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponseDTO changeUserRole(
+            @PathVariable Long id,
+            @RequestParam String role) {
+        return userService.changeUserRole(id, role);
+    }
+
+    // ADMIN - Update Reporting Hierarchy
     @PutMapping("/{id}/hierarchy")
     @PreAuthorize("hasRole('ADMIN')")
     public UserResponseDTO updateUserHierarchy(
             @PathVariable Long id,
             @Valid @RequestBody UpdateUserHierarchyRequestDTO request) {
         return userService.updateUserHierarchy(id, request);
+    }
+
+    // ADMIN - Deactivate User
+    @PutMapping("/{id}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponseDTO deactivateUser(
+            @PathVariable Long id,
+            @RequestParam(required = false, defaultValue = "No Reason")
+            String reason) {
+        return userService.deactivateUser(id, reason);
+    }
+
+    // ADMIN - Activate User
+    @PutMapping("/{id}/reactivate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponseDTO reactivateUser(@PathVariable Long id) {
+        return userService.reactivateUser(id);
+    }
+
+    // ADMIN - Permanently Delete User
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public void deleteUser(@PathVariable Long id) {
+        userService.deleteUser(id);
     }
 }

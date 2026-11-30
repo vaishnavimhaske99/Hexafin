@@ -89,4 +89,5 @@ public interface NotificationRepository
           AND n.expiresAt < CURRENT_TIMESTAMP
     """)
     int deleteExpiredNotifications();
+    boolean existsByUser_IdOrActor_Id(Long userId, Long actorId);
 }

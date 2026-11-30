@@ -41,6 +41,7 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
             Long conversationId,
             Long currentUserId
     );
+    boolean existsBySender_Id(Long userId);
 
     // Count unread messages
     long countByConversation_IdAndSender_IdNotAndIsReadFalse(
