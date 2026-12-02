@@ -14,8 +14,13 @@ public interface LeadActivityRepository
     List<LeadActivity> findByLeadIdOrderByActivityDateTimeDesc(
             Long leadId
     );
+    
+    List<LeadActivity> findByCreatedBy_IdOrderByActivityDateTimeDesc(Long userId);
 
+    
+    
     // Today's activities of all users
+    
     List<LeadActivity> findByActivityDateTimeBetweenOrderByActivityDateTimeDesc(
             LocalDateTime start,
             LocalDateTime end

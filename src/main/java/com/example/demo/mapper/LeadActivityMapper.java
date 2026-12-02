@@ -1,3 +1,4 @@
+
 package com.example.demo.mapper;
 
 import com.example.demo.dto.LeadActivityRequestDTO;
@@ -31,7 +32,32 @@ public class LeadActivityMapper {
                 new LeadActivityResponseDTO();
 
         response.setId(activity.getId());
-        response.setLeadId(activity.getLead().getId());
+
+        Lead lead = activity.getLead();
+
+        if (lead != null) {
+            response.setLeadId(lead.getId());
+
+            String firstName = lead.getFirstName() != null
+                    ? lead.getFirstName().trim() : "";
+
+            String lastName = lead.getLastName() != null
+                    ? lead.getLastName().trim() : "";
+
+            String leadName = (firstName + " " + lastName).trim();
+
+            // Company name fallback
+            if (leadName.isEmpty()) {
+                leadName = lead.getCompanyName();
+            }
+
+            response.setLeadName(
+                    leadName != null && !leadName.isBlank()
+                            ? leadName
+                            : "Enquiry #" + lead.getId()
+            );
+        }
+
         response.setType(activity.getType());
         response.setActivityDateTime(
                 activity.getActivityDateTime());
@@ -45,10 +71,14 @@ public class LeadActivityMapper {
         if (createdBy != null) {
             response.setCreatedById(createdBy.getId());
 
+            String firstName = createdBy.getFirstName() != null
+                    ? createdBy.getFirstName().trim() : "";
+
+            String lastName = createdBy.getLastName() != null
+                    ? createdBy.getLastName().trim() : "";
+
             response.setCreatedByName(
-                    createdBy.getFirstName()
-                    + " "
-                    + createdBy.getLastName());
+                    (firstName + " " + lastName).trim());
         }
 
         return response;

@@ -16,6 +16,7 @@ public interface LeadActivityService {
 
     LeadActivityResponseDTO getActivityById(
             Long id);
+    List<LeadActivityResponseDTO> getMyActivities();
 
     LeadActivityResponseDTO updateActivity(
             Long id,

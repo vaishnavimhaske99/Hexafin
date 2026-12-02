@@ -68,6 +68,12 @@ public class LeadActivityController {
         return leadActivityService.updateActivity(id, request);
     }
 
+    @GetMapping("/activities/my")
+    public List<LeadActivityResponseDTO> getMyActivities() {
+
+        return leadActivityService.getMyActivities();
+    }
+    
     // DELETE ACTIVITY (NUMERIC ID ONLY)
     @DeleteMapping("/activities/{id:\\d+}")
     public void deleteActivity(

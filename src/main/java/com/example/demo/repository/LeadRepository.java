@@ -112,6 +112,7 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
             LeadImportStatus importStatus,
             Pageable pageable
     );
+    
 
     // RAW enquiry counts
     long countByRawTrue();

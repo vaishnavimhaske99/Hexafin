@@ -128,6 +128,23 @@ public class LeadActivityServiceImpl implements LeadActivityService {
         return LeadActivityMapper.toResponseDTO(activity);
     }
 
+    
+ // GET ACTIVITIES CREATED BY LOGGED-IN USER
+    @Override
+    @Transactional(readOnly = true)
+    public List<LeadActivityResponseDTO> getMyActivities() {
+
+        User loggedInUser = getLoggedInUser();
+
+        return leadActivityRepository
+                .findByCreatedBy_IdOrderByActivityDateTimeDesc(
+                        loggedInUser.getId()
+                )
+                .stream()
+                .map(LeadActivityMapper::toResponseDTO)
+                .toList();
+    }
+    
     // UPDATE ACTIVITY
     @Override
     @Transactional
