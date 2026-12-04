@@ -18,7 +18,7 @@ public class JwtService {
                     .getBytes(StandardCharsets.UTF_8)
     );
 
-    private final long jwtExpiration = 1000 * 60 * 60; // 1 hour
+    private final long jwtExpiration = 1000L * 60 * 60 * 12; // 12 hour
 
     // Generate JWT Token
     public String generateToken(Long userId, String email, String role) {

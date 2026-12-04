@@ -24,203 +24,116 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @EnableMethodSecurity(prePostEnabled = true)
 public class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+	private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
-        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
-    }
+	public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+		this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+	}
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
+	}
 
-    @Bean
-    public ObjectMapper objectMapper() {
-        return new ObjectMapper();
-    }
+	@Bean
+	public ObjectMapper objectMapper() {
+		return new ObjectMapper();
+	}
 
-    // CORS Configuration
-    @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
+	// CORS Configuration
+	@Bean
+	public CorsConfigurationSource corsConfigurationSource() {
 
-        CorsConfiguration configuration = new CorsConfiguration();
+		CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(Arrays.asList(
-                "http://localhost:4200",
-                "https://crm.hexafin.com"
-        ));
+		configuration.setAllowedOrigins(Arrays.asList("http://localhost:4200", "https://crm.hexafin.com"));
 
-        configuration.setAllowedMethods(Arrays.asList(
-                "GET",
-                "POST",
-                "PUT",
-                "PATCH",
-                "DELETE",
-                "OPTIONS"
-        ));
+		configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
-        configuration.setAllowedHeaders(Arrays.asList(
-                "Authorization",
-                "Content-Type",
-                "Accept",
-                "Origin",
-                "X-Requested-With"
-        ));
+		configuration.setAllowedHeaders(
+				Arrays.asList("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"));
 
-        configuration.setExposedHeaders(Arrays.asList(
-                "Authorization",
-                "Content-Disposition"
-        ));
+		configuration.setExposedHeaders(Arrays.asList("Authorization", "Content-Disposition"));
 
-        configuration.setAllowCredentials(true);
+		configuration.setAllowCredentials(true);
 
-        configuration.setMaxAge(3600L);
+		configuration.setMaxAge(3600L);
 
-        UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 
-        source.registerCorsConfiguration("/**", configuration);
+		source.registerCorsConfiguration("/**", configuration);
 
-        return source;
-    }
+		return source;
+	}
 
-    @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+	@Bean
+	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-        http
-            .cors(cors ->
-                cors.configurationSource(corsConfigurationSource())
-            )
+		http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
-            .csrf(csrf -> csrf.disable())
+				.csrf(csrf -> csrf.disable())
 
-            .sessionManagement(session ->
-                session.sessionCreationPolicy(
-                    SessionCreationPolicy.STATELESS
-                )
-            )
+				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
-            .formLogin(form -> form.disable())
+				.formLogin(form -> form.disable())
 
-            .httpBasic(basic -> basic.disable())
+				.httpBasic(basic -> basic.disable())
 
-            .authorizeHttpRequests(auth -> auth
+				.authorizeHttpRequests(auth -> auth
 
-                // CORS Preflight
-                .requestMatchers(
-                    HttpMethod.OPTIONS,
-                    "/**"
-                ).permitAll()
+						// CORS Preflight
+						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // Login / Signup
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/auth/login",
-                    "/api/auth/signup"
-                ).permitAll()
+						// Login / Signup
+						.requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/signup").permitAll()
 
-                // Leads GET
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/leads",
-                    "/api/leads/**"
-                ).permitAll()
+						// Leads GET
+						.requestMatchers(HttpMethod.GET, "/api/leads", "/api/leads/**").permitAll()
 
-                // Lead Creation
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/leads"
-                ).permitAll()
+						// Lead Creation
+						.requestMatchers(HttpMethod.POST, "/api/leads").permitAll()
 
-                // Bulk Lead Import - Preview and Save
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/leads/import",
-                    "/api/leads/import/**"
-                ).permitAll()
+						// Bulk Lead Import - Preview and Save
+						.requestMatchers(HttpMethod.POST, "/api/leads/import", "/api/leads/import/**").permitAll()
 
-                // Dashboard
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/dashboard/**"
-                ).permitAll()
+						// Dashboard
+						.requestMatchers(HttpMethod.GET, "/api/dashboard/**").permitAll()
 
-                // Own Profile
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/users/me"
-                ).authenticated()
+						// Own Profile
+						.requestMatchers(HttpMethod.GET, "/api/users/me").authenticated()
 
-                // Manager Team
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/users/team"
-                ).hasRole("MANAGER")
+						// Manager Team
+						.requestMatchers(HttpMethod.GET, "/api/users/team").hasRole("MANAGER")
 
-                // Hierarchy Update
-                .requestMatchers(
-                    HttpMethod.PUT,
-                    "/api/users/*/hierarchy"
-                ).hasRole("ADMIN")
+						// Hierarchy Update
+						.requestMatchers(HttpMethod.PUT, "/api/users/*/hierarchy").hasRole("ADMIN")
 
-                // Users List
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/users",
-                    "/api/users/"
-                ).hasAnyRole(
-                    "ADMIN",
-                    "MANAGER",
-                    "TEAM_LEAD"
-                )
+						// Users List
+						.requestMatchers(HttpMethod.GET, "/api/users", "/api/users/")
+						.hasAnyRole("ADMIN", "MANAGER", "TEAM_LEAD")
 
-                // Users By ID
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/users/*"
-                ).hasAnyRole(
-                    "ADMIN",
-                    "MANAGER",
-                    "TEAM_LEAD"
-                )
+						// Users By ID
+						.requestMatchers(HttpMethod.GET, "/api/users/*").hasAnyRole("ADMIN", "MANAGER", "TEAM_LEAD")
 
-                // Sales User Leads
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/leads/sales-user/*"
-                ).hasAnyRole(
-                    "ADMIN",
-                    "MANAGER",
-                    "TEAM_LEAD"
-                )
+						// Sales User Leads
+						.requestMatchers(HttpMethod.GET, "/api/leads/sales-user/*")
+						.hasAnyRole("ADMIN", "MANAGER", "TEAM_LEAD")
 
-                // Lead Assignment
-                .requestMatchers(
-                    HttpMethod.PUT,
-                    "/api/leads/*/assign/*"
-                ).hasAnyRole(
-                    "ADMIN",
-                    "MANAGER",
-                    "TEAM_LEAD"
-                )
+						// Lead Assignment
+						.requestMatchers(HttpMethod.PUT, "/api/leads/*/assign/*")
+						.hasAnyRole("ADMIN", "MANAGER", "TEAM_LEAD")
 
-                // Remaining APIs
-                .requestMatchers("/api/**").authenticated()
+						// Remaining APIs
+						.requestMatchers("/api/**").authenticated()
 
-                .requestMatchers("/api/locations/**").authenticated()
+						.requestMatchers("/api/locations/**").authenticated()
 
-                .requestMatchers("/api/notifications/**").authenticated()
+						.requestMatchers("/api/notifications/**").authenticated()
 
-                .anyRequest().permitAll()
-            )
+						.anyRequest().permitAll())
 
-            .addFilterBefore(
-                jwtAuthenticationFilter,
-                UsernamePasswordAuthenticationFilter.class
-            );
+				.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
-        return http.build();
-    }
+		return http.build();
+	}
 }
