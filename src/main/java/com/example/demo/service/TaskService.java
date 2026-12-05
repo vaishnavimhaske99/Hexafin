@@ -2,14 +2,14 @@ package com.example.demo.service;
 
 import java.util.List;
 
-import com.example.demo.dto.CreateTaskRequestDTO;
+import com.example.demo.dto.TaskRequestDTO;
 import com.example.demo.dto.TaskResponseDTO;
 import com.example.demo.dto.UpdateTaskRequestDTO;
 import com.example.demo.dto.UpdateTaskStatusRequestDTO;
 
 public interface TaskService {
 
-    TaskResponseDTO createTask(CreateTaskRequestDTO request);
+	TaskResponseDTO createTask(TaskRequestDTO request);
 
     List<TaskResponseDTO> getAllTasks();
 

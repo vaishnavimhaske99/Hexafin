@@ -1,6 +1,8 @@
+
 package com.example.demo.dto;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import com.example.demo.entity.TaskPriority;
 import com.example.demo.entity.TaskType;
@@ -25,14 +27,13 @@ public class UpdateTaskRequestDTO {
     @NotNull(message = "Priority is required")
     private TaskPriority priority;
 
+    private LocalDate startDate;
+
     @NotNull(message = "Due date is required")
     @FutureOrPresent(message = "Due date cannot be in the past")
     private LocalDate dueDate;
 
-
-    // =========================
-    // GETTERS AND SETTERS
-    // =========================
+    private LocalDateTime reminderAt;
 
     public String getTitle() {
         return title;
@@ -42,7 +43,6 @@ public class UpdateTaskRequestDTO {
         this.title = title;
     }
 
-
     public String getDescription() {
         return description;
     }
@@ -50,7 +50,6 @@ public class UpdateTaskRequestDTO {
     public void setDescription(String description) {
         this.description = description;
     }
-
 
     public TaskType getTaskType() {
         return taskType;
@@ -60,7 +59,6 @@ public class UpdateTaskRequestDTO {
         this.taskType = taskType;
     }
 
-
     public TaskPriority getPriority() {
         return priority;
     }
@@ -69,6 +67,13 @@ public class UpdateTaskRequestDTO {
         this.priority = priority;
     }
 
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
 
     public LocalDate getDueDate() {
         return dueDate;
@@ -76,5 +81,13 @@ public class UpdateTaskRequestDTO {
 
     public void setDueDate(LocalDate dueDate) {
         this.dueDate = dueDate;
+    }
+
+    public LocalDateTime getReminderAt() {
+        return reminderAt;
+    }
+
+    public void setReminderAt(LocalDateTime reminderAt) {
+        this.reminderAt = reminderAt;
     }
 }

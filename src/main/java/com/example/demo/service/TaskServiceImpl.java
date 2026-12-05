@@ -1,13 +1,15 @@
+
 package com.example.demo.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-
+import com.example.demo.entity.UserRole;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.example.demo.dto.CreateTaskRequestDTO;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.example.demo.dto.TaskRequestDTO;
 import com.example.demo.dto.TaskResponseDTO;
 import com.example.demo.dto.UpdateTaskRequestDTO;
 import com.example.demo.dto.UpdateTaskStatusRequestDTO;
@@ -38,71 +40,42 @@ public class TaskServiceImpl implements TaskService {
         this.userRepository = userRepository;
     }
 
-    // =====================================================
     // CREATE TASK
-    // =====================================================
-
     @Override
-    public TaskResponseDTO createTask(CreateTaskRequestDTO request) {
-
-        // Find Lead
+    public TaskResponseDTO createTask(TaskRequestDTO request) {
         Lead lead = leadRepository.findById(request.getLeadId())
-                .orElseThrow(() ->
-                        new RuntimeException("Lead not found"));
+                .orElseThrow(() -> new RuntimeException("Lead not found"));
 
-        // Find assigned User
-        User assignedTo = userRepository
-                .findById(request.getAssignedToId())
-                .orElseThrow(() ->
-                        new RuntimeException("Assigned user not found"));
+        User assignedTo = userRepository.findById(request.getAssignedToId())
+                .orElseThrow(() -> new RuntimeException("Assigned user not found"));
 
         Task task = new Task();
-
+        task.setCreatedBy(getLoggedInUser());
         task.setLead(lead);
-
         task.setAssignedTo(assignedTo);
 
-        /*
-         * TEMPORARY:
-         * JWT authentication is disabled for Task testing.
-         * Therefore we cannot get createdBy from
-         * SecurityContextHolder.
-         *
-         * For development/testing, using assignedTo
-         * as createdBy.
-         *
-         * Later, when JWT is enabled, this will be replaced
-         * with the actual logged-in User.
-         */
+        // Temporary: assigned user as createdBy
         task.setCreatedBy(assignedTo);
 
         task.setTitle(request.getTitle());
-
         task.setDescription(request.getDescription());
-
         task.setTaskType(request.getTaskType());
-
         task.setPriority(request.getPriority());
-
-        // New task always starts with PENDING
         task.setStatus(TaskStatus.PENDING);
 
+        task.setStartDate(request.getStartDate());
         task.setDueDate(request.getDueDate());
+        task.setReminderAt(request.getReminderAt());
 
         task.setCreatedAt(LocalDateTime.now());
-
         task.setUpdatedAt(LocalDateTime.now());
 
-        Task savedTask =
-                taskRepository.save(task);
+        Task savedTask = taskRepository.save(task);
 
         return TaskMapper.toResponseDTO(savedTask);
     }
 
-    // =====================================================
     // GET ALL TASKS
-    // =====================================================
-
     @Override
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getAllTasks() {
@@ -113,196 +86,150 @@ public class TaskServiceImpl implements TaskService {
                 .toList();
     }
 
-    // =====================================================
     // GET TASK BY ID
-    // =====================================================
-
     @Override
     @Transactional(readOnly = true)
     public TaskResponseDTO getTaskById(Long taskId) {
 
+        User loggedInUser = getLoggedInUser();
+
         Task task = taskRepository.findById(taskId)
-                .orElseThrow(() ->
-                        new RuntimeException("Task not found"));
+                .orElseThrow(() -> new RuntimeException("Task not found"));
+
+        if (loggedInUser.getRole() != UserRole.ADMIN &&
+                !task.getAssignedTo().getId().equals(loggedInUser.getId())) {
+            throw new RuntimeException("You are not authorized to view this task");
+        }
 
         return TaskMapper.toResponseDTO(task);
     }
-
-    // =====================================================
     // UPDATE TASK
-    // =====================================================
-
     @Override
     public TaskResponseDTO updateTask(
             Long taskId,
             UpdateTaskRequestDTO request) {
 
         Task task = taskRepository.findById(taskId)
-                .orElseThrow(() ->
-                        new RuntimeException("Task not found"));
+                .orElseThrow(() -> new RuntimeException("Task not found"));
 
         task.setTitle(request.getTitle());
-
         task.setDescription(request.getDescription());
-
         task.setTaskType(request.getTaskType());
-
         task.setPriority(request.getPriority());
 
+        task.setStartDate(request.getStartDate());
         task.setDueDate(request.getDueDate());
+        task.setReminderAt(request.getReminderAt());
 
         task.setUpdatedAt(LocalDateTime.now());
 
-        Task updatedTask =
-                taskRepository.save(task);
+        Task updatedTask = taskRepository.save(task);
 
         return TaskMapper.toResponseDTO(updatedTask);
     }
 
-    // =====================================================
     // DELETE TASK
-    // =====================================================
-
     @Override
     public void deleteTask(Long taskId) {
 
         Task task = taskRepository.findById(taskId)
-                .orElseThrow(() ->
-                        new RuntimeException("Task not found"));
+                .orElseThrow(() -> new RuntimeException("Task not found"));
 
         taskRepository.delete(task);
     }
 
-    // =====================================================
     // UPDATE STATUS
-    // =====================================================
-
     @Override
     public TaskResponseDTO updateTaskStatus(
             Long taskId,
             UpdateTaskStatusRequestDTO request) {
 
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() ->
-                        new RuntimeException("Task not found"));
+        User loggedInUser = getLoggedInUser();
 
-        TaskStatus newStatus =
-                request.getStatus();
+        Task task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new RuntimeException("Task not found"));
+
+        if (loggedInUser.getRole() != UserRole.ADMIN &&
+                !task.getAssignedTo().getId().equals(loggedInUser.getId())) {
+            throw new RuntimeException("You are not authorized to update this task");
+        }
+
+        TaskStatus newStatus = request.getStatus();
 
         task.setStatus(newStatus);
 
         if (newStatus == TaskStatus.COMPLETED) {
-
-            task.setCompletedAt(
-                    LocalDateTime.now());
-
+            task.setCompletedAt(LocalDateTime.now());
         } else {
-
             task.setCompletedAt(null);
         }
 
-        task.setUpdatedAt(
-                LocalDateTime.now());
+        task.setUpdatedAt(LocalDateTime.now());
 
-        Task updatedTask =
-                taskRepository.save(task);
-
-        return TaskMapper.toResponseDTO(updatedTask);
+        return TaskMapper.toResponseDTO(taskRepository.save(task));
     }
-
-    // =====================================================
     // ASSIGN TASK
-    // =====================================================
-
     @Override
-    public TaskResponseDTO assignTask(
-            Long taskId,
-            Long assignedToId) {
+    public TaskResponseDTO assignTask(Long taskId, Long assignedToId) {
 
         Task task = taskRepository.findById(taskId)
-                .orElseThrow(() ->
-                        new RuntimeException("Task not found"));
+                .orElseThrow(() -> new RuntimeException("Task not found"));
 
-        User assignedTo =
-                userRepository.findById(assignedToId)
-                .orElseThrow(() ->
-                        new RuntimeException("User not found"));
+        User assignedTo = userRepository.findById(assignedToId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
 
         task.setAssignedTo(assignedTo);
+        task.setUpdatedAt(LocalDateTime.now());
 
-        task.setUpdatedAt(
-                LocalDateTime.now());
-
-        Task updatedTask =
-                taskRepository.save(task);
+        Task updatedTask = taskRepository.save(task);
 
         return TaskMapper.toResponseDTO(updatedTask);
     }
 
-    // =====================================================
     // TASKS BY LEAD
-    // =====================================================
-
     @Override
     @Transactional(readOnly = true)
-    public List<TaskResponseDTO> getTasksByLead(
-            Long leadId) {
+    public List<TaskResponseDTO> getTasksByLead(Long leadId) {
 
-        return taskRepository
-                .findByLeadIdOrderByDueDateAsc(leadId)
+        return taskRepository.findByLeadIdOrderByDueDateAsc(leadId)
                 .stream()
                 .map(TaskMapper::toResponseDTO)
                 .toList();
     }
 
-    // =====================================================
     // TASKS BY USER
-    // =====================================================
-
     @Override
     @Transactional(readOnly = true)
-    public List<TaskResponseDTO> getTasksByUser(
-            Long userId) {
+    public List<TaskResponseDTO> getTasksByUser(Long userId) {
 
-        return taskRepository
-                .findByAssignedToIdOrderByDueDateAsc(userId)
+        return taskRepository.findByAssignedToIdOrderByDueDateAsc(userId)
                 .stream()
                 .map(TaskMapper::toResponseDTO)
                 .toList();
     }
 
-    // =====================================================
     // MY TASKS
-    // =====================================================
-
     @Override
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getMyTasks() {
 
-        User loggedInUser =
-                getLoggedInUser();
+        User loggedInUser = getLoggedInUser();
 
         return taskRepository
-                .findByAssignedToIdOrderByDueDateAsc(
-                        loggedInUser.getId())
+                .findByAssignedToIdOrderByDueDateAsc(loggedInUser.getId())
                 .stream()
                 .map(TaskMapper::toResponseDTO)
                 .toList();
     }
 
-    // =====================================================
     // TODAY'S TASKS
-    // =====================================================
-
     @Override
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getTodayTasks() {
 
-        User loggedInUser =
-                getLoggedInUser();
+        User loggedInUser = getLoggedInUser();
 
-        return taskRepository
-                .findByAssignedToIdAndDueDate(
+        return taskRepository.findByAssignedToIdAndDueDate(
                         loggedInUser.getId(),
                         LocalDate.now())
                 .stream()
@@ -310,16 +237,12 @@ public class TaskServiceImpl implements TaskService {
                 .toList();
     }
 
-    // =====================================================
     // OVERDUE TASKS
-    // =====================================================
-
     @Override
     @Transactional(readOnly = true)
     public List<TaskResponseDTO> getOverdueTasks() {
 
-        User loggedInUser =
-                getLoggedInUser();
+        User loggedInUser = getLoggedInUser();
 
         return taskRepository
                 .findByAssignedToIdAndDueDateBeforeAndStatusNot(
@@ -331,32 +254,22 @@ public class TaskServiceImpl implements TaskService {
                 .toList();
     }
 
-    // =====================================================
     // GET LOGGED-IN USER
-    // =====================================================
-
     private User getLoggedInUser() {
 
         var authentication =
-                org.springframework.security.core.context
-                        .SecurityContextHolder
+                org.springframework.security.core.context.SecurityContextHolder
                         .getContext()
                         .getAuthentication();
 
-        if (authentication == null ||
-                !authentication.isAuthenticated()) {
-
-            throw new RuntimeException(
-                    "User is not authenticated");
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new RuntimeException("User is not authenticated");
         }
 
-        Object principal =
-                authentication.getPrincipal();
+        Object principal = authentication.getPrincipal();
 
         if (!(principal instanceof User)) {
-
-            throw new RuntimeException(
-                    "Authenticated user not found");
+            throw new RuntimeException("Authenticated user not found");
         }
 
         return (User) principal;

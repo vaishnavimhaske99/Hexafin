@@ -1,3 +1,4 @@
+
 package com.example.demo.dto;
 
 import java.time.LocalDate;
@@ -27,12 +28,13 @@ public class TaskResponseDTO {
     private TaskPriority priority;
     private TaskStatus status;
 
+    private LocalDate startDate;
     private LocalDate dueDate;
-    private LocalDateTime completedAt;
+    private LocalDateTime reminderAt;
 
+    private LocalDateTime completedAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
-
 
     public Long getId() {
         return id;
@@ -130,12 +132,28 @@ public class TaskResponseDTO {
         this.status = status;
     }
 
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
     public LocalDate getDueDate() {
         return dueDate;
     }
 
     public void setDueDate(LocalDate dueDate) {
         this.dueDate = dueDate;
+    }
+
+    public LocalDateTime getReminderAt() {
+        return reminderAt;
+    }
+
+    public void setReminderAt(LocalDateTime reminderAt) {
+        this.reminderAt = reminderAt;
     }
 
     public LocalDateTime getCompletedAt() {
