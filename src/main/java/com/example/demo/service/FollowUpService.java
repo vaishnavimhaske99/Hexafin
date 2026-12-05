@@ -72,6 +72,16 @@ public class FollowUpService {
     }
 
     @Transactional(readOnly = true)
+    public List<FollowUpResponsedto> getMyFollowUps(Long userId) {
+
+        return followUpRepository
+                .findByAssignedTo_IdOrderByScheduledAtAsc(userId)
+                .stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+    
+    @Transactional(readOnly = true)
     public List<FollowUpResponsedto> getFollowUpsByLead(Long leadId) {
 
         return followUpRepository

@@ -86,7 +86,21 @@ public class FollowUpController {
 
     // GET FOLLOW-UPS BY ENQUIRY
     // GET /api/follow-ups/lead/{leadId}
+ // GET MY ASSIGNED FOLLOW-UPS
+ // GET /api/follow-ups/my
 
+    @GetMapping("/my")
+    public ResponseEntity<?> getMyFollowUps() {
+        try {
+            User loggedInUser = getLoggedInUser();
+            List<FollowUpResponsedto> followUps =
+                    followUpService.getMyFollowUps(loggedInUser.getId());
+            return ResponseEntity.ok(followUps);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+ 
     @GetMapping("/lead/{leadId}")
     public ResponseEntity<?> getFollowUpsByLead(
             @PathVariable Long leadId) {
