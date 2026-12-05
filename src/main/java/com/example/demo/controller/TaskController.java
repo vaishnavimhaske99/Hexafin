@@ -54,14 +54,13 @@ public class TaskController {
     }
 
     // ADMIN / SALES: GET TASK BY ID
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     @PreAuthorize("hasAnyRole('ADMIN', 'SALES')")
     public ResponseEntity<TaskResponseDTO> getTaskById(
             @PathVariable Long id) {
 
         return ResponseEntity.ok(taskService.getTaskById(id));
     }
-
     // ADMIN: UPDATE TASK DETAILS
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
