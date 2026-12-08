@@ -10,8 +10,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.example.demo.entity.Lead;
 import com.example.demo.entity.LeadStatus;
+import com.example.demo.entity.LoanProductType;
 import com.example.demo.entity.LeadImportStatus;
-
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 public interface LeadRepository extends JpaRepository<Lead, Long> {
 
     // =========================================
@@ -120,4 +122,65 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
     long countByRawTrueAndImportStatus(
             LeadImportStatus importStatus
     );
+    
+
+    @Query("""
+    	    SELECT l FROM Lead l
+    	    WHERE
+    	        (:idFrom IS NULL OR l.id >= :idFrom)
+    	        AND (:idTo IS NULL OR l.id <= :idTo)
+
+    	        AND (
+    	            :assignmentStatus IS NULL
+    	            OR :assignmentStatus = 'ALL'
+    	            OR (:assignmentStatus = 'ASSIGNED' AND l.assignedTo IS NOT NULL)
+    	            OR (:assignmentStatus = 'UNASSIGNED' AND l.assignedTo IS NULL)
+    	        )
+
+    	        AND (:assignedToId IS NULL OR l.assignedTo.id = :assignedToId)
+    	        AND (:batchId IS NULL OR l.importBatch.id = :batchId)
+    	        AND (:status IS NULL OR l.status = :status)
+    	        AND (:product IS NULL OR l.product = :product)
+AND (
+    :includeAll = true
+    OR l.assignedTo.id IN :visibleUserIds
+    OR (
+        :includeUnassigned = true
+        AND l.assignedTo IS NULL
+    )
+)
+    	        AND (
+    	            :search IS NULL
+    	            OR LOWER(COALESCE(l.firstName, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+    	            OR LOWER(COALESCE(l.lastName, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+    	            OR LOWER(COALESCE(l.companyName, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+    	            OR LOWER(COALESCE(l.email, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+    	            OR LOWER(COALESCE(l.phone, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+    	        )
+
+    	        AND (
+    	            :visibleUserIds IS NULL
+    	            OR l.assignedTo.id IN :visibleUserIds
+    	            OR (
+    	                :includeUnassigned = true
+    	                AND l.assignedTo IS NULL
+    	            )
+    	        )
+    	    """)
+    	Page<Lead> findFilteredLeads(
+    	    @Param("idFrom") Long idFrom,
+    	    @Param("idTo") Long idTo,
+    	    @Param("assignmentStatus") String assignmentStatus,
+    	    @Param("assignedToId") Long assignedToId,
+    	    @Param("batchId") Long batchId,
+    	    @Param("status") LeadStatus status,
+    	    @Param("product") LoanProductType product,
+    	    @Param("search") String search,
+    	    @Param("visibleUserIds") List<Long> visibleUserIds,
+    	    @Param("includeAll") boolean includeAll,
+    	    @Param("includeUnassigned") boolean includeUnassigned,
+    	    Pageable pageable
+    	);
+
 }
+

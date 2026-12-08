@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import com.example.demo.dto.LeadFilterDTO;
 import com.example.demo.dto.LeadRequestDTO;
 import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.LeadImportStatus;
@@ -27,7 +28,10 @@ public interface LeadService {
 
 	// New paginated method
 	Page<LeadResponseDTO> getAllLeads(Pageable pageable);
-
+	Page<LeadResponseDTO> getFilteredLeads(
+	        LeadFilterDTO filter,
+	        Pageable pageable
+	);
 	// =========================================
 	// LEAD DETAILS
 	// =========================================

@@ -40,7 +40,7 @@ import com.example.demo.repository.LeadRepository;
 import com.example.demo.service.LeadService;
 
 import jakarta.validation.Valid;
-
+import com.example.demo.dto.LeadFilterDTO;
 @RestController
 @RequestMapping("/api/leads")
 public class LeadController {
@@ -108,6 +108,52 @@ public class LeadController {
                 )
         );
     }
+    
+    
+ // =========================================
+ // FILTERED LEADS - ADVANCED FILTERS
+ // =========================================
+
+ @GetMapping("/filtered")
+ @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
+ public Page<LeadResponseDTO> getFilteredLeads(
+
+         @RequestParam(required = false) Long enquiryIdFrom,
+
+         @RequestParam(required = false) Long enquiryIdTo,
+
+         @RequestParam(defaultValue = "ALL") String assignmentStatus,
+
+         @RequestParam(required = false) Long assignedToId,
+
+         @RequestParam(required = false) Long importBatchId,
+
+         @RequestParam(required = false) com.example.demo.entity.LeadStatus status,
+
+         @RequestParam(required = false) com.example.demo.entity.LoanProductType product,
+
+         @RequestParam(required = false) String search,
+
+         @RequestParam(defaultValue = "0") int page,
+
+         @RequestParam(defaultValue = "100") int size) {
+
+     LeadFilterDTO filter = new LeadFilterDTO();
+
+     filter.setEnquiryIdFrom(enquiryIdFrom);
+     filter.setEnquiryIdTo(enquiryIdTo);
+     filter.setAssignmentStatus(assignmentStatus);
+     filter.setAssignedToId(assignedToId);
+     filter.setImportBatchId(importBatchId);
+     filter.setStatus(status);
+     filter.setProduct(product);
+     filter.setSearch(search);
+
+     return leadService.getFilteredLeads(
+             filter,
+             createPageable(page, size)
+     );
+ }
 
     // =========================================
     // GET LEADS ASSIGNED TO SELECTED USER

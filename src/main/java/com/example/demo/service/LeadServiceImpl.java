@@ -33,6 +33,11 @@ import com.example.demo.entity.UserRole;
 import com.example.demo.mapper.LeadMapper;
 import com.example.demo.repository.LeadRepository;
 import com.example.demo.repository.UserRepository;
+import java.util.ArrayList;
+import java.util.Collections;
+
+import com.example.demo.dto.LeadFilterDTO;
+import com.example.demo.entity.LoanProductType;
 
 @Service
 public class LeadServiceImpl implements LeadService {
@@ -220,6 +225,162 @@ public class LeadServiceImpl implements LeadService {
         return getAllLeads(defaultPageable()).getContent();
     }
 
+    
+    
+ // =========================================
+ // FILTERED LEADS - DATABASE LEVEL FILTERING
+ // =========================================
+
+ @Override
+ @Transactional(readOnly = true)
+ public Page<LeadResponseDTO> getFilteredLeads(
+         LeadFilterDTO filter,
+         Pageable pageable) {
+
+     User loggedInUser = getAuthenticatedUser();
+
+     if (loggedInUser.getRole() == null) {
+         throw new ResponseStatusException(
+                 HttpStatus.FORBIDDEN,
+                 "User role is not configured"
+         );
+     }
+
+     if (filter == null) {
+         filter = new LeadFilterDTO();
+     }
+
+     // Validate enquiry ID range
+     Long idFrom = filter.getEnquiryIdFrom();
+     Long idTo = filter.getEnquiryIdTo();
+
+     if (idFrom != null && idFrom <= 0) {
+         throw new ResponseStatusException(
+                 HttpStatus.BAD_REQUEST,
+                 "Invalid starting enquiry ID"
+         );
+     }
+
+     if (idTo != null && idTo <= 0) {
+         throw new ResponseStatusException(
+                 HttpStatus.BAD_REQUEST,
+                 "Invalid ending enquiry ID"
+         );
+     }
+
+     if (idFrom != null && idTo != null && idFrom > idTo) {
+         throw new ResponseStatusException(
+                 HttpStatus.BAD_REQUEST,
+                 "Starting enquiry ID cannot be greater than ending ID"
+         );
+     }
+
+     // Validate assignment status
+     String assignmentStatus = filter.getAssignmentStatus();
+
+     if (assignmentStatus == null || assignmentStatus.trim().isEmpty()) {
+         assignmentStatus = "ALL";
+     } else {
+         assignmentStatus = assignmentStatus.trim().toUpperCase(Locale.ROOT);
+     }
+
+     if (!assignmentStatus.equals("ALL")
+             && !assignmentStatus.equals("ASSIGNED")
+             && !assignmentStatus.equals("UNASSIGNED")) {
+
+         throw new ResponseStatusException(
+                 HttpStatus.BAD_REQUEST,
+                 "Invalid assignment status"
+         );
+     }
+
+     // Clean search text
+     String search = filter.getSearch();
+
+     if (search != null) {
+         search = search.trim();
+
+         if (search.isEmpty()) {
+             search = null;
+         }
+     }
+
+     UserRole role = loggedInUser.getRole();
+
+     boolean includeAll = false;
+     boolean includeUnassigned = false;
+
+     List<Long> visibleUserIds;
+
+     switch (role) {
+
+         case ADMIN:
+
+             // ADMIN can view all enquiries
+             includeAll = true;
+             includeUnassigned = true;
+
+             // Non-empty list required by the repository query
+             visibleUserIds = Collections.singletonList(-1L);
+
+             break;
+
+         case MANAGER:
+         case TEAM_LEAD:
+
+             // Own team + unassigned enquiries
+             Set<Long> teamUserIds = getVisibleUserIds(loggedInUser);
+
+             if (teamUserIds.isEmpty()) {
+                 return Page.empty(pageable);
+             }
+
+             visibleUserIds = new ArrayList<>(teamUserIds);
+             includeUnassigned = true;
+
+             break;
+
+         case SALES:
+
+             // SALES can view only own assigned enquiries
+             visibleUserIds = new ArrayList<>(
+                     getVisibleUserIds(loggedInUser)
+             );
+
+             if (visibleUserIds.isEmpty()) {
+                 return Page.empty(pageable);
+             }
+
+             includeUnassigned = false;
+
+             break;
+
+         default:
+
+             throw new ResponseStatusException(
+                     HttpStatus.FORBIDDEN,
+                     "You are not authorized to view leads"
+             );
+     }
+
+     Page<Lead> leads = leadRepository.findFilteredLeads(
+    	        idFrom,
+    	        idTo,
+    	        assignmentStatus,
+    	        filter.getAssignedToId(),
+    	        filter.getImportBatchId(),
+    	        filter.getStatus(),
+    	        filter.getProduct(),
+    	        search,
+    	        visibleUserIds,
+    	        includeAll,
+    	        includeUnassigned,
+    	        pageable
+    	);
+     return toDTOPage(leads);
+ }
+    
+    
     // =========================================
     // GET LEADS ASSIGNED TO A USER
     // =========================================
