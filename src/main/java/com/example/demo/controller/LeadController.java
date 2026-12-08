@@ -432,4 +432,14 @@ public class LeadController {
 
         return response;
     }
+    @GetMapping("/import-batches")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+    public ResponseEntity<?> getAllImportBatches() {
+
+        return ResponseEntity.ok(
+            batchRepository.findAll(
+                Sort.by(Sort.Direction.DESC, "createdAt")
+            )
+        );
+    }
 }

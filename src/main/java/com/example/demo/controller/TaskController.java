@@ -55,6 +55,7 @@ public class TaskController {
 
     // ADMIN / SALES: GET TASK BY ID
     @GetMapping("/{id:\\d+}")
+   
     @PreAuthorize("hasAnyRole('ADMIN', 'SALES')")
     public ResponseEntity<TaskResponseDTO> getTaskById(
             @PathVariable Long id) {

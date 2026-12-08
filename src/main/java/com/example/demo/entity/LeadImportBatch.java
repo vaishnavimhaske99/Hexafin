@@ -21,7 +21,8 @@ public class LeadImportBatch {
 
     @Column(name = "file_name")
     private String fileName;
-
+    @Column(name = "sheet_name")
+    private String sheetName;
     @Column(name = "headers_json", columnDefinition = "LONGTEXT")
     private String headersJson;
 
@@ -82,5 +83,12 @@ public class LeadImportBatch {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+    public String getSheetName() {
+        return sheetName;
+    }
+
+    public void setSheetName(String sheetName) {
+        this.sheetName = sheetName;
     }
 }
