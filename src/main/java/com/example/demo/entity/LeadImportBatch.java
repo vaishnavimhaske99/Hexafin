@@ -5,9 +5,12 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
@@ -21,8 +24,10 @@ public class LeadImportBatch {
 
     @Column(name = "file_name")
     private String fileName;
+
     @Column(name = "sheet_name")
     private String sheetName;
+
     @Column(name = "headers_json", columnDefinition = "LONGTEXT")
     private String headersJson;
 
@@ -30,11 +35,19 @@ public class LeadImportBatch {
 
     private int savedCount;
 
+    @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    // User who uploaded this batch
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "uploaded_by")
+    private User uploadedBy;
 
     @PrePersist
     public void onCreate() {
-        this.createdAt = LocalDateTime.now();
+        if (this.createdAt == null) {
+            this.createdAt = LocalDateTime.now();
+        }
     }
 
     public Long getId() {
@@ -51,6 +64,14 @@ public class LeadImportBatch {
 
     public void setFileName(String fileName) {
         this.fileName = fileName;
+    }
+
+    public String getSheetName() {
+        return sheetName;
+    }
+
+    public void setSheetName(String sheetName) {
+        this.sheetName = sheetName;
     }
 
     public String getHeadersJson() {
@@ -84,11 +105,12 @@ public class LeadImportBatch {
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
-    public String getSheetName() {
-        return sheetName;
+
+    public User getUploadedBy() {
+        return uploadedBy;
     }
 
-    public void setSheetName(String sheetName) {
-        this.sheetName = sheetName;
+    public void setUploadedBy(User uploadedBy) {
+        this.uploadedBy = uploadedBy;
     }
 }

@@ -17,6 +17,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import com.example.demo.entity.LeadImportBatch;
 import jakarta.persistence.FetchType;
@@ -114,6 +116,22 @@ public class Lead {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    
+    @PrePersist
+    protected void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+
+        if (this.createdAt == null) {
+            this.createdAt = now;
+        }
+
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
     // Assigned Sales User
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assigned_to")

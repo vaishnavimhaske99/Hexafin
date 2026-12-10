@@ -33,7 +33,10 @@ import com.example.demo.entity.LeadStatus;
 import com.example.demo.repository.LeadRepository;
 import com.example.demo.repository.LeadImportBatchRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
+import com.example.demo.entity.User;
 @Service
 public class SmartLeadImportServiceImpl implements SmartLeadImportService {
 
@@ -513,6 +516,22 @@ public LeadImportPreviewDTO previewImport(MultipartFile file) {
                     "Unable to save Excel headers.", e);
         }
 
+        
+     // Get logged-in user from JWT authentication
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof User)) {
+            throw new RuntimeException(
+                    "Unable to identify logged-in user.");
+        }
+
+        User loggedInUser = (User) authentication.getPrincipal();
+
+        // Set uploader
+        batch.setUploadedBy(loggedInUser);
         batch = batchRepository.save(batch);
 
         // ================= SAVE ALL ROWS =================

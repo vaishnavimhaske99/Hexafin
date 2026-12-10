@@ -6,120 +6,142 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import com.example.demo.dto.LeadDateSummaryDTO;
 import com.example.demo.dto.LeadFilterDTO;
 import com.example.demo.dto.LeadRequestDTO;
 import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.LeadImportStatus;
-import com.example.demo.dto.LeadDateSummaryDTO;
+
 public interface LeadService {
 
-	// =========================================
-	// CREATE LEAD
-	// =========================================
+    // =========================================
+    // CREATE LEAD
+    // =========================================
 
-	LeadResponseDTO createLead(LeadRequestDTO request);
+    LeadResponseDTO createLead(LeadRequestDTO request);
 
-	// =========================================
-	// ALL LEADS
-	// =========================================
 
-	// Existing method - preserve compatibility
-	List<LeadResponseDTO> getAllLeads();
+    // =========================================
+    // ALL LEADS
+    // =========================================
 
-	// New paginated method
-	Page<LeadResponseDTO> getAllLeads(Pageable pageable);
-	Page<LeadResponseDTO> getFilteredLeads(
-	        LeadFilterDTO filter,
-	        Pageable pageable
-	);
-	
-	List<LeadDateSummaryDTO> getLeadDateSummary(
-	        LeadFilterDTO filter,
-	        String groupBy
-	);
-	// =========================================
-	// LEAD DETAILS
-	// =========================================
+    List<LeadResponseDTO> getAllLeads();
 
-	LeadResponseDTO getLeadById(Long id);
+    Page<LeadResponseDTO> getAllLeads(Pageable pageable);
 
-	// =========================================
-	// ASSIGNED LEADS
-	// =========================================
+    Page<LeadResponseDTO> getFilteredLeads(
+            LeadFilterDTO filter,
+            Pageable pageable
+    );
 
-	// Existing method
-	List<LeadResponseDTO> getLeadsByAssignedTo(Long userId);
+    // =========================================
+    // DAILY / MONTHLY / YEARLY SUMMARY
+    // =========================================
 
-	// New paginated method
-	Page<LeadResponseDTO> getLeadsByAssignedTo(Long userId, Pageable pageable);
+    List<LeadDateSummaryDTO> getLeadDateSummary(
+            LeadFilterDTO filter,
+            String groupBy
+    );
 
-	// =========================================
-	// UPDATE / DELETE
-	// =========================================
 
-	LeadResponseDTO updateLead(Long id, LeadRequestDTO request);
+    // =========================================
+    // LEAD DETAILS
+    // =========================================
 
-	void deleteLead(Long id);
+    LeadResponseDTO getLeadById(Long id);
 
-	// =========================================
-	// ASSIGNMENT
-	// =========================================
 
-	LeadResponseDTO assignLead(Long leadId, Long assignedToId);
+    // =========================================
+    // ASSIGNED LEADS
+    // =========================================
 
-	// =========================================
-	// MY LEADS
-	// =========================================
+    List<LeadResponseDTO> getLeadsByAssignedTo(Long userId);
 
-	// Existing method
-	List<LeadResponseDTO> getMyLeads(Long userId);
+    Page<LeadResponseDTO> getLeadsByAssignedTo(
+            Long userId,
+            Pageable pageable
+    );
 
-	// New paginated method
-	Page<LeadResponseDTO> getMyLeads(Long userId, Pageable pageable);
 
-	// =========================================
-	// SALES USER LEADS
-	// =========================================
+    // =========================================
+    // UPDATE / DELETE
+    // =========================================
 
-	// Existing method
-	List<LeadResponseDTO> getLeadsBySalesUser(Long userId);
+    LeadResponseDTO updateLead(Long id, LeadRequestDTO request);
 
-	// New paginated method
-	Page<LeadResponseDTO> getLeadsBySalesUser(Long userId, Pageable pageable);
+    void deleteLead(Long id);
 
-	// =========================================
-	// TEAM LEADS
-	// =========================================
 
-	// Existing method
-	List<LeadResponseDTO> getTeamLeads(Long supervisorId);
+    // =========================================
+    // ASSIGNMENT
+    // =========================================
 
-	// New paginated method
-	Page<LeadResponseDTO> getTeamLeads(Long supervisorId, Pageable pageable);
+    LeadResponseDTO assignLead(Long leadId, Long assignedToId);
 
-	// =========================================
-	// RAW ENQUIRIES
-	// =========================================
 
-	// Existing method
-	List<LeadResponseDTO> getRawLeads();
+    // =========================================
+    // MY LEADS
+    // =========================================
 
-	// New paginated method
-	Page<LeadResponseDTO> getRawLeads(Pageable pageable);
+    List<LeadResponseDTO> getMyLeads(Long userId);
 
-	// =========================================
-	// RAW ENQUIRIES BY IMPORT STATUS
-	// =========================================
+    Page<LeadResponseDTO> getMyLeads(
+            Long userId,
+            Pageable pageable
+    );
 
-	// Existing method
-	List<LeadResponseDTO> getRawLeadsByImportStatus(LeadImportStatus importStatus);
 
-	// New paginated method
-	Page<LeadResponseDTO> getRawLeadsByImportStatus(LeadImportStatus importStatus, Pageable pageable);
+    // =========================================
+    // SALES USER LEADS
+    // =========================================
 
-	// =========================================
-	// RAW ENQUIRY COUNT
-	// =========================================
+    List<LeadResponseDTO> getLeadsBySalesUser(Long userId);
 
-	long countRawLeads();
+    Page<LeadResponseDTO> getLeadsBySalesUser(
+            Long userId,
+            Pageable pageable
+    );
+
+
+    // =========================================
+    // TEAM LEADS
+    // =========================================
+
+    List<LeadResponseDTO> getTeamLeads(Long supervisorId);
+
+    Page<LeadResponseDTO> getTeamLeads(
+            Long supervisorId,
+            Pageable pageable
+    );
+
+
+    // =========================================
+    // RAW ENQUIRIES
+    // =========================================
+
+    List<LeadResponseDTO> getRawLeads();
+
+    Page<LeadResponseDTO> getRawLeads(Pageable pageable);
+
+
+    // =========================================
+    // RAW ENQUIRIES BY IMPORT STATUS
+    // =========================================
+
+    List<LeadResponseDTO> getRawLeadsByImportStatus(
+            LeadImportStatus importStatus
+    );
+
+    Page<LeadResponseDTO> getRawLeadsByImportStatus(
+            LeadImportStatus importStatus,
+            Pageable pageable
+    );
+
+
+    // =========================================
+    // RAW ENQUIRY COUNT
+    // =========================================
+
+    long countRawLeads();
+
 }

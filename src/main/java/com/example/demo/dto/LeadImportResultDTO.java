@@ -5,76 +5,77 @@ import java.util.List;
 
 public class LeadImportResultDTO {
 
-    private int totalRows;
-    private int savedCount;
-    private int duplicateCount;
-    private int failedCount;
-    private int skippedCount;
-    private Long batchId;
-    private List<String> errors;
+	private int totalRows;
+	private int savedCount;
+	private int duplicateCount;
+	private int failedCount;
+	private int skippedCount;
+	private Long batchId;
+	private List<String> errors;
 
-    private String message;
+	private String message;
 
-    public int getTotalRows() {
-        return totalRows;
-    }
+	public int getTotalRows() {
+		return totalRows;
+	}
 
-    public void setTotalRows(int totalRows) {
-        this.totalRows = totalRows;
-    }
+	public void setTotalRows(int totalRows) {
+		this.totalRows = totalRows;
+	}
 
-    public int getSavedCount() {
-        return savedCount;
-    }
+	public int getSavedCount() {
+		return savedCount;
+	}
 
-    public void setSavedCount(int savedCount) {
-        this.savedCount = savedCount;
-    }
+	public void setSavedCount(int savedCount) {
+		this.savedCount = savedCount;
+	}
 
-    public int getDuplicateCount() {
-        return duplicateCount;
-    }
+	public int getDuplicateCount() {
+		return duplicateCount;
+	}
 
-    public void setDuplicateCount(int duplicateCount) {
-        this.duplicateCount = duplicateCount;
-    }
+	public void setDuplicateCount(int duplicateCount) {
+		this.duplicateCount = duplicateCount;
+	}
 
-    public int getFailedCount() {
-        return failedCount;
-    }
+	public int getFailedCount() {
+		return failedCount;
+	}
 
-    public void setFailedCount(int failedCount) {
-        this.failedCount = failedCount;
-    }
+	public void setFailedCount(int failedCount) {
+		this.failedCount = failedCount;
+	}
 
-    public int getSkippedCount() {
-        return skippedCount;
-    }
-    public Long getBatchId() {
-        return batchId;
-    }
+	public int getSkippedCount() {
+		return skippedCount;
+	}
 
-    public void setBatchId(Long batchId) {
-        this.batchId = batchId;
-    }
+	public Long getBatchId() {
+		return batchId;
+	}
 
-    public void setSkippedCount(int skippedCount) {
-        this.skippedCount = skippedCount;
-    }
+	public void setBatchId(Long batchId) {
+		this.batchId = batchId;
+	}
 
-    public List<String> getErrors() {
-        return errors;
-    }
+	public void setSkippedCount(int skippedCount) {
+		this.skippedCount = skippedCount;
+	}
 
-    public void setErrors(List<String> errors) {
-        this.errors = errors;
-    }
+	public List<String> getErrors() {
+		return errors;
+	}
 
-    public String getMessage() {
-        return message;
-    }
+	public void setErrors(List<String> errors) {
+		this.errors = errors;
+	}
 
-    public void setMessage(String message) {
-        this.message = message;
-    }
+	public String getMessage() {
+		return message;
+	}
+
+	public void setMessage(String message) {
+		this.message = message;
+	}
 }

@@ -43,6 +43,7 @@ import com.example.demo.service.LeadService;
 
 import jakarta.validation.Valid;
 import com.example.demo.dto.LeadFilterDTO;
+import com.example.demo.dto.LeadImportBatchDTO;
 @RestController
 @RequestMapping("/api/leads")
 public class LeadController {
@@ -518,14 +519,50 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
 
         return response;
     }
-    @GetMapping("/import-batches")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
-    public ResponseEntity<?> getAllImportBatches() {
 
-        return ResponseEntity.ok(
+@GetMapping("/import-batches")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+public ResponseEntity<List<LeadImportBatchDTO>> getAllImportBatches() {
+
+    List<LeadImportBatchDTO> batches =
             batchRepository.findAll(
-                Sort.by(Sort.Direction.DESC, "createdAt")
-            )
-        );
-    }
+                    Sort.by(Sort.Direction.DESC, "createdAt")
+            ).stream()
+            .map(batch -> {
+
+                LeadImportBatchDTO dto = new LeadImportBatchDTO();
+
+                dto.setId(batch.getId());
+                dto.setFileName(batch.getFileName());
+                dto.setSheetName(batch.getSheetName());
+                dto.setCreatedAt(batch.getCreatedAt());
+                dto.setTotalRows(batch.getTotalRows());
+                dto.setSavedCount(batch.getSavedCount());
+
+                if (batch.getUploadedBy() != null) {
+
+                    dto.setUploadedById(
+                            batch.getUploadedBy().getId()
+                    );
+
+                    dto.setUploadedByName(
+                            batch.getUploadedBy().getFirstName()
+                            + " "
+                            + (batch.getUploadedBy().getLastName() == null
+                                    ? ""
+                                    : batch.getUploadedBy().getLastName())
+                    );
+
+                    dto.setUploadedByEmail(
+                            batch.getUploadedBy().getEmail()
+                    );
+                }
+
+                return dto;
+            })
+            .toList();
+
+    return ResponseEntity.ok(batches);
+}
+
 }
