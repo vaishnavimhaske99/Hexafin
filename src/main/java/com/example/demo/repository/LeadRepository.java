@@ -125,9 +125,9 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
     
 
     @Query("""
-    	    SELECT l FROM Lead l
-    	   WHERE
-    l.createdAt IS NOT NULL
+    	      SELECT l FROM Lead l
+    WHERE
+    (:idFrom IS NULL OR l.id >= :idFrom)
     AND (:idFrom IS NULL OR l.id >= :idFrom)
     	        AND (:idTo IS NULL OR l.id <= :idTo)
 
