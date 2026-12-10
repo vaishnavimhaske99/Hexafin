@@ -1052,8 +1052,11 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
     List<LeadDateSummaryDTO> summary = new ArrayList<>();
 
     for (Object[] row : results) {
+    	if (row[0] == null) {
+    	    continue;
+    	}
 
-        String key = row[0].toString();
+    	String key = row[0].toString();
         Long count = ((Number) row[1]).longValue();
 
         String label;
