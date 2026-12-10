@@ -1,6 +1,6 @@
 
 package com.example.demo.controller;
-
+import com.example.demo.dto.LeadDateSummaryDTO;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +34,8 @@ import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.Lead;
 import com.example.demo.entity.LeadImportBatch;
 import com.example.demo.entity.LeadImportStatus;
+import com.example.demo.entity.LeadStatus;
+import com.example.demo.entity.LoanProductType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.LeadImportBatchRepository;
 import com.example.demo.repository.LeadRepository;
@@ -149,7 +151,7 @@ public class LeadController {
      filter.setProduct(product);
      filter.setSearch(search);
 
-     return leadService.getFilteredLeads(
+     return leadService.getFilteredLeads( 
              filter,
              createPageable(page, size)
      );
@@ -171,6 +173,9 @@ public class LeadController {
                 createPageable(page, size)
         );
     }
+    
+    
+
 
     // =========================================
     // GET LOGGED-IN USER
@@ -229,6 +234,41 @@ public class LeadController {
                 createPageable(page, size)
         );
     }
+
+    
+
+@GetMapping("/date-summary")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
+public List<LeadDateSummaryDTO> getLeadDateSummary(
+
+        @RequestParam(defaultValue = "DAY") String groupBy,
+
+        @RequestParam(required = false) Long enquiryIdFrom,
+        @RequestParam(required = false) Long enquiryIdTo,
+
+        @RequestParam(defaultValue = "ALL") String assignmentStatus,
+        @RequestParam(required = false) Long assignedToId,
+        @RequestParam(required = false) Long importBatchId,
+
+        @RequestParam(required = false) LeadStatus status,
+        @RequestParam(required = false) LoanProductType product,
+        @RequestParam(required = false) String search
+
+) {
+
+    LeadFilterDTO filter = new LeadFilterDTO();
+
+    filter.setEnquiryIdFrom(enquiryIdFrom);
+    filter.setEnquiryIdTo(enquiryIdTo);
+    filter.setAssignmentStatus(assignmentStatus);
+    filter.setAssignedToId(assignedToId);
+    filter.setImportBatchId(importBatchId);
+    filter.setStatus(status);
+    filter.setProduct(product);
+    filter.setSearch(search);
+
+    return leadService.getLeadDateSummary(filter, groupBy);
+}
 
     // =========================================
     // GET LEAD BY ID

@@ -182,5 +182,67 @@ AND (
     	    Pageable pageable
     	);
 
+@Query(value = """
+    SELECT
+        CASE
+            WHEN :groupBy = 'DAY'
+                THEN DATE_FORMAT(l.created_at, '%Y-%m-%d')
+            WHEN :groupBy = 'MONTH'
+                THEN DATE_FORMAT(l.created_at, '%Y-%m')
+            WHEN :groupBy = 'YEAR'
+                THEN DATE_FORMAT(l.created_at, '%Y')
+        END AS groupKey,
+        COUNT(*) AS totalCount
+    FROM leads l
+    LEFT JOIN users u ON u.id = l.assigned_to
+    WHERE
+        (:idFrom IS NULL OR l.id >= :idFrom)
+        AND (:idTo IS NULL OR l.id <= :idTo)
+
+        AND (
+            :assignmentStatus = 'ALL'
+            OR (:assignmentStatus = 'ASSIGNED' AND l.assigned_to IS NOT NULL)
+            OR (:assignmentStatus = 'UNASSIGNED' AND l.assigned_to IS NULL)
+        )
+
+        AND (:assignedToId IS NULL OR l.assigned_to = :assignedToId)
+        AND (:batchId IS NULL OR l.import_batch_id = :batchId)
+        AND (:status IS NULL OR l.status = :status)
+        AND (:product IS NULL OR l.product = :product)
+
+        AND (
+            :includeAll = true
+            OR l.assigned_to IN (:visibleUserIds)
+            OR (:includeUnassigned = true AND l.assigned_to IS NULL)
+        )
+
+        AND (
+            :search IS NULL
+            OR LOWER(COALESCE(l.first_name, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR LOWER(COALESCE(l.last_name, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR LOWER(COALESCE(l.company_name, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR LOWER(COALESCE(l.email, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+            OR LOWER(COALESCE(l.phone, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+        )
+
+    GROUP BY groupKey
+    ORDER BY groupKey DESC
+    """, nativeQuery = true)
+List<Object[]> getLeadDateSummary(
+    @Param("groupBy") String groupBy,
+    @Param("idFrom") Long idFrom,
+    @Param("idTo") Long idTo,
+    @Param("assignmentStatus") String assignmentStatus,
+    @Param("assignedToId") Long assignedToId,
+    @Param("batchId") Long batchId,
+    @Param("status") String status,
+    @Param("product") String product,
+    @Param("search") String search,
+    @Param("visibleUserIds") List<Long> visibleUserIds,
+    @Param("includeAll") boolean includeAll,
+    @Param("includeUnassigned") boolean includeUnassigned
+);
+
 }
+
 

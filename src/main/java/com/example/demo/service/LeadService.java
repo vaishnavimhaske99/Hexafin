@@ -10,7 +10,7 @@ import com.example.demo.dto.LeadFilterDTO;
 import com.example.demo.dto.LeadRequestDTO;
 import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.LeadImportStatus;
-
+import com.example.demo.dto.LeadDateSummaryDTO;
 public interface LeadService {
 
 	// =========================================
@@ -31,6 +31,11 @@ public interface LeadService {
 	Page<LeadResponseDTO> getFilteredLeads(
 	        LeadFilterDTO filter,
 	        Pageable pageable
+	);
+	
+	List<LeadDateSummaryDTO> getLeadDateSummary(
+	        LeadFilterDTO filter,
+	        String groupBy
 	);
 	// =========================================
 	// LEAD DETAILS

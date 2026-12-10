@@ -38,7 +38,12 @@ import java.util.Collections;
 
 import com.example.demo.dto.LeadFilterDTO;
 import com.example.demo.entity.LoanProductType;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
+import com.example.demo.dto.LeadDateSummaryDTO;
 @Service
 public class LeadServiceImpl implements LeadService {
 
@@ -894,6 +899,182 @@ public class LeadServiceImpl implements LeadService {
     public List<LeadResponseDTO> getMyLeads(Long userId) {
         return getMyLeads(userId, defaultPageable()).getContent();
     }
+
+    
+    
+
+@Override
+@Transactional(readOnly = true)
+public List<LeadDateSummaryDTO> getLeadDateSummary(
+        LeadFilterDTO filter,
+        String groupBy) {
+
+    User loggedInUser = getAuthenticatedUser();
+
+    if (loggedInUser.getRole() == null) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "User role is not configured"
+        );
+    }
+
+    if (filter == null) {
+        filter = new LeadFilterDTO();
+    }
+
+    // Validate grouping
+    if (groupBy == null) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Grouping mode is required"
+        );
+    }
+
+    groupBy = groupBy.trim().toUpperCase(Locale.ROOT);
+
+    if (!groupBy.equals("DAY")
+            && !groupBy.equals("MONTH")
+            && !groupBy.equals("YEAR")) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid grouping mode"
+        );
+    }
+
+    // Validate enquiry ID range
+    Long idFrom = filter.getEnquiryIdFrom();
+    Long idTo = filter.getEnquiryIdTo();
+
+    if ((idFrom != null && idFrom <= 0)
+            || (idTo != null && idTo <= 0)
+            || (idFrom != null && idTo != null && idFrom > idTo)) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid enquiry ID range"
+        );
+    }
+
+    // Assignment filter
+    String assignmentStatus = filter.getAssignmentStatus();
+
+    if (assignmentStatus == null || assignmentStatus.trim().isEmpty()) {
+        assignmentStatus = "ALL";
+    } else {
+        assignmentStatus = assignmentStatus.trim().toUpperCase(Locale.ROOT);
+    }
+
+    if (!assignmentStatus.equals("ALL")
+            && !assignmentStatus.equals("ASSIGNED")
+            && !assignmentStatus.equals("UNASSIGNED")) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid assignment status"
+        );
+    }
+
+    // Search
+    String search = filter.getSearch();
+
+    if (search != null) {
+        search = search.trim();
+
+        if (search.isEmpty()) {
+            search = null;
+        }
+    }
+
+    // Role-based visibility
+    UserRole role = loggedInUser.getRole();
+
+    boolean includeAll = false;
+    boolean includeUnassigned = false;
+
+    List<Long> visibleUserIds;
+
+    switch (role) {
+
+        case ADMIN:
+            includeAll = true;
+            includeUnassigned = true;
+            visibleUserIds = Collections.singletonList(-1L);
+            break;
+
+        case MANAGER:
+        case TEAM_LEAD:
+
+            Set<Long> teamUserIds = getVisibleUserIds(loggedInUser);
+
+            if (teamUserIds.isEmpty()) {
+                return Collections.emptyList();
+            }
+
+            visibleUserIds = new ArrayList<>(teamUserIds);
+            includeUnassigned = true;
+            break;
+
+        case SALES:
+
+            visibleUserIds = new ArrayList<>(
+                    getVisibleUserIds(loggedInUser)
+            );
+
+            if (visibleUserIds.isEmpty()) {
+                return Collections.emptyList();
+            }
+
+            includeUnassigned = false;
+            break;
+
+        default:
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not authorized to view leads"
+            );
+    }
+
+    // Execute database aggregation
+    List<Object[]> results = leadRepository.getLeadDateSummary(
+            groupBy,
+            idFrom,
+            idTo,
+            assignmentStatus,
+            filter.getAssignedToId(),
+            filter.getImportBatchId(),
+            filter.getStatus() == null ? null : filter.getStatus().name(),
+            filter.getProduct() == null ? null : filter.getProduct().name(),
+            search,
+            visibleUserIds,
+            includeAll,
+            includeUnassigned
+    );
+
+    // Convert database result into DTO
+    List<LeadDateSummaryDTO> summary = new ArrayList<>();
+
+    for (Object[] row : results) {
+
+        String key = row[0].toString();
+        Long count = ((Number) row[1]).longValue();
+
+        String label;
+
+        if ("DAY".equals(groupBy)) {
+            label = LocalDate.parse(key)
+                    .format(DateTimeFormatter.ofPattern(
+                            "dd MMM yyyy", Locale.ENGLISH));
+        } else if ("MONTH".equals(groupBy)) {
+            label = YearMonth.parse(key)
+                    .format(DateTimeFormatter.ofPattern(
+                            "MMM yyyy", Locale.ENGLISH));
+        } else {
+            label = key;
+        }
+
+        summary.add(new LeadDateSummaryDTO(key, label, count));
+    }
+
+    return summary;
+}
 
     // =========================================
     // RAW ENQUIRIES
