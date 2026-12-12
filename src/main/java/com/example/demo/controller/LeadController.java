@@ -4,7 +4,7 @@ import com.example.demo.dto.LeadDateSummaryDTO;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -435,8 +435,9 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
     public Map<String, Object> getBatchLeads(
             @PathVariable Long batchId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "25") int size) {
-
+            @RequestParam(defaultValue = "25") int size,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Long enquiryId) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -452,9 +453,16 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
 
         Pageable pageable = createPageable(page, size);
 
-        Page<Lead> leadPage =
-                leadRepository.findByImportBatch_Id(batchId, pageable);
+        String searchText = (search == null || search.trim().isEmpty())
+                ? null
+                : search.trim();
 
+        Page<Lead> leadPage = leadRepository.searchBatchLeads(
+                batchId,
+                enquiryId,
+                searchText,
+                pageable
+        );
         List<Map<String, Object>> rows = leadPage.getContent()
                 .stream()
                 .map(lead -> {
@@ -564,5 +572,163 @@ public ResponseEntity<List<LeadImportBatchDTO>> getAllImportBatches() {
 
     return ResponseEntity.ok(batches);
 }
+
+
+//=========================================
+//RENAME SHEET
+//=========================================
+
+@PutMapping("/import-batches/{batchId}/rename")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+public ResponseEntity<?> renameImportBatch(
+     @PathVariable Long batchId,
+     @RequestBody Map<String, String> request) {
+
+ String newSheetName = request.get("sheetName");
+
+ if (newSheetName == null || newSheetName.trim().isEmpty()) {
+     throw new ResponseStatusException(
+             HttpStatus.BAD_REQUEST,
+             "Sheet name is required"
+     );
+ }
+
+ LeadImportBatch batch = batchRepository.findById(batchId)
+         .orElseThrow(() -> new ResponseStatusException(
+                 HttpStatus.NOT_FOUND,
+                 "Import batch not found"
+         ));
+
+ batch.setSheetName(newSheetName.trim());
+ batchRepository.save(batch);
+
+ Map<String, Object> response = new LinkedHashMap<>();
+ response.put("message", "Sheet renamed successfully");
+ response.put("batchId", batch.getId());
+ response.put("sheetName", batch.getSheetName());
+
+ return ResponseEntity.ok(response);
+}
+
+
+//=========================================
+//DELETE SHEET - PERMANENT DELETE
+//ADMIN ONLY
+//=========================================
+
+@DeleteMapping("/import-batches/{batchId}")
+@PreAuthorize("hasRole('ADMIN')")
+@Transactional
+public ResponseEntity<?> deleteImportBatch(
+     @PathVariable Long batchId) {
+
+ LeadImportBatch batch = batchRepository.findById(batchId)
+         .orElseThrow(() -> new ResponseStatusException(
+                 HttpStatus.NOT_FOUND,
+                 "Import batch not found"
+         ));
+
+ List<Lead> batchLeads =
+         leadRepository.findByImportBatch_Id(batchId);
+
+ int deletedLeadCount = batchLeads.size();
+
+ // First delete all leads belonging to this sheet
+ leadRepository.deleteAll(batchLeads);
+
+ // Then delete the sheet
+ batchRepository.delete(batch);
+
+ Map<String, Object> response = new LinkedHashMap<>();
+ response.put("message", "Sheet and its leads deleted successfully");
+ response.put("batchId", batchId);
+ response.put("deletedLeads", deletedLeadCount);
+
+ return ResponseEntity.ok(response);
+}
+
+
+
+//=========================================
+//BULK ASSIGN / REASSIGN LEADS
+//ADMIN, MANAGER, TEAM_LEAD
+//=========================================
+
+@PutMapping("/bulk-assign")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+public ResponseEntity<?> bulkAssignLeads(
+     @RequestBody Map<String, Object> request) {
+
+ Object idsObject = request.get("leadIds");
+ Object assignedObject = request.get("assignedToId");
+
+ if (!(idsObject instanceof List<?>) || assignedObject == null) {
+     throw new ResponseStatusException(
+             HttpStatus.BAD_REQUEST,
+             "Lead IDs and assigned user ID are required"
+     );
+ }
+
+ List<Long> leadIds = ((List<?>) idsObject).stream()
+         .map(id -> Long.valueOf(id.toString()))
+         .distinct()
+         .toList();
+
+ Long assignedToId = Long.valueOf(assignedObject.toString());
+
+ if (leadIds.isEmpty()) {
+     throw new ResponseStatusException(
+             HttpStatus.BAD_REQUEST,
+             "Select at least one lead"
+     );
+ }
+
+ for (Long leadId : leadIds) {
+     leadService.assignLead(leadId, assignedToId);
+ }
+
+ Map<String, Object> response = new LinkedHashMap<>();
+ response.put("message", "Leads assigned successfully");
+ response.put("assignedCount", leadIds.size());
+
+ return ResponseEntity.ok(response);
+}
+
+
+//=========================================
+//BULK DELETE LEADS
+//ADMIN ONLY
+//=========================================
+
+@DeleteMapping("/bulk-delete")
+@PreAuthorize("hasRole('ADMIN')")
+@Transactional
+public ResponseEntity<?> bulkDeleteLeads(
+     @RequestBody Map<String, List<Long>> request) {
+
+ List<Long> leadIds = request.get("leadIds");
+
+ if (leadIds == null || leadIds.isEmpty()) {
+     throw new ResponseStatusException(
+             HttpStatus.BAD_REQUEST,
+             "Select at least one lead"
+     );
+ }
+
+ List<Long> uniqueIds = leadIds.stream()
+         .distinct()
+         .toList();
+
+ for (Long leadId : uniqueIds) {
+     leadService.deleteLead(leadId);
+ }
+
+ Map<String, Object> response = new LinkedHashMap<>();
+ response.put("message", "Selected leads deleted successfully");
+ response.put("deletedCount", uniqueIds.size());
+
+ return ResponseEntity.ok(response);
+}
+
 
 }

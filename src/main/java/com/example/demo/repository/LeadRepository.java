@@ -24,7 +24,7 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
     boolean existsByEmail(String email);
 
     boolean existsByPhone(String phone);
-
+    List<Lead> findByIdIn(Collection<Long> ids);
 
     // =========================================
     // IMPORT BATCH QUERIES
@@ -286,5 +286,47 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
             @Param("includeAll") boolean includeAll,
             @Param("includeUnassigned") boolean includeUnassigned
     );
+
+@Query("""
+    SELECT l FROM Lead l
+    WHERE l.importBatch.id = :batchId
+    AND (
+        :enquiryId IS NULL
+        OR l.id = :enquiryId
+    )
+    AND (
+        :search IS NULL
+        OR LOWER(COALESCE(l.firstName, ''))
+            LIKE LOWER(CONCAT('%', :search, '%'))
+        OR LOWER(COALESCE(l.lastName, ''))
+            LIKE LOWER(CONCAT('%', :search, '%'))
+        OR LOWER(CONCAT(
+            COALESCE(l.firstName, ''),
+            ' ',
+            COALESCE(l.lastName, '')
+        )) LIKE LOWER(CONCAT('%', :search, '%'))
+        OR LOWER(COALESCE(l.companyName, ''))
+            LIKE LOWER(CONCAT('%', :search, '%'))
+        OR LOWER(COALESCE(l.email, ''))
+            LIKE LOWER(CONCAT('%', :search, '%'))
+        OR LOWER(COALESCE(l.phone, ''))
+            LIKE LOWER(CONCAT('%', :search, '%'))
+    )
+    """)
+Page<Lead> searchBatchLeads(
+        @Param("batchId") Long batchId,
+        @Param("enquiryId") Long enquiryId,
+        @Param("search") String search,
+        Pageable pageable
+);
+
+@Query("""
+	    SELECT l FROM Lead l
+	    LEFT JOIN FETCH l.assignedTo
+	    WHERE l.id IN :ids
+	    """)
+	List<Lead> findAllByIdInWithAssignedUser(
+	        @Param("ids") Collection<Long> ids
+	);
 
 }
