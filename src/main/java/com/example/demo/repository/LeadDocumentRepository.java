@@ -10,4 +10,5 @@ public interface LeadDocumentRepository
         extends JpaRepository<LeadDocument, Long> {
 
     List<LeadDocument> findByLeadIdOrderByUploadedAtDesc(Long leadId);
+    long deleteByLead_Id(Long leadId);
 }

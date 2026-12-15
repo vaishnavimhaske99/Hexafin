@@ -10,5 +10,5 @@ import com.example.demo.entity.LeadNote;
 public interface LeadNoteRepository extends JpaRepository<LeadNote, Long> {
 	 @Query("SELECT n FROM LeadNote n LEFT JOIN FETCH n.createdBy WHERE n.lead.id = :leadId ORDER BY n.createdAt DESC")
     List<LeadNote> findByLeadId(Long leadId);
-    
+	 long deleteByLead_Id(Long leadId);
 }

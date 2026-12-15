@@ -161,7 +161,7 @@ public class Customer {
 
     // ==================== LINKS (EXISTING) ====================
     @OneToOne
-    @JoinColumn(name = "source_lead_id", nullable = false, unique = true)
+    @JoinColumn(name = "source_lead_id", nullable = true, unique = true)
     private Lead sourceLead;
 
     @ManyToOne

@@ -19,4 +19,6 @@ public interface FollowUpRepository extends JpaRepository<FollowUp, Long> {
         List<String> statuses,
         LocalDateTime scheduledAt
     );
+    
+    long deleteByLead_Id(Long leadId);
 }

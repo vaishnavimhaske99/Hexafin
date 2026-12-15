@@ -6,4 +6,5 @@ import com.example.demo.entity.LeadFollowUp;
 
 public interface LeadFollowUpRepository extends JpaRepository<LeadFollowUp, Long> {
 
+    long deleteByLead_Id(Long leadId);
 }

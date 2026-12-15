@@ -10,4 +10,6 @@ public interface LeadStatusHistoryRepository
         extends JpaRepository<LeadStatusHistory, Long> {
 
     List<LeadStatusHistory> findByLeadId(Long leadId);
+    
+    long deleteByLeadId(Long leadId);
 }

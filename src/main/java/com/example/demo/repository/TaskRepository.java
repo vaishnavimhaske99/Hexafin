@@ -28,4 +28,5 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
             Long userId,
             LocalDate date,
             TaskStatus status);
+    long deleteByLeadId(Long leadId);
 }

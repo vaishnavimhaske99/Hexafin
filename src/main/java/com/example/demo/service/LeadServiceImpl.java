@@ -1,12 +1,19 @@
 
 package com.example.demo.service;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.stream.Collectors;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,6 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.dto.LeadDateSummaryDTO;
+import com.example.demo.dto.LeadFilterDTO;
 import com.example.demo.dto.LeadRequestDTO;
 import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.Lead;
@@ -33,21 +42,14 @@ import com.example.demo.entity.UserRole;
 import com.example.demo.mapper.LeadMapper;
 import com.example.demo.repository.LeadRepository;
 import com.example.demo.repository.UserRepository;
-import java.util.ArrayList;
-import java.util.Collections;
 
-import com.example.demo.dto.LeadFilterDTO;
-import com.example.demo.entity.LoanProductType;
-import java.time.LocalDate;
-import java.time.YearMonth;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
-
-import com.example.demo.dto.LeadDateSummaryDTO;
 @Service
 public class LeadServiceImpl implements LeadService {
 
     private static final int DEFAULT_PAGE_SIZE = 25;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private final LeadRepository leadRepository;
     private final UserRepository userRepository;
@@ -224,168 +226,162 @@ public class LeadServiceImpl implements LeadService {
     }
 
     // Compatibility method for existing controller
+
     @Override
     @Transactional(readOnly = true)
     public List<LeadResponseDTO> getAllLeads() {
         return getAllLeads(defaultPageable()).getContent();
     }
 
-    
-    
- // =========================================
- // FILTERED LEADS - DATABASE LEVEL FILTERING
- // =========================================
+    // =========================================
+    // FILTERED LEADS
+    // =========================================
 
- @Override
- @Transactional(readOnly = true)
- public Page<LeadResponseDTO> getFilteredLeads(
-         LeadFilterDTO filter,
-         Pageable pageable) {
+    @Override
+    @Transactional(readOnly = true)
+    public Page<LeadResponseDTO> getFilteredLeads(
+            LeadFilterDTO filter,
+            Pageable pageable) {
 
-     User loggedInUser = getAuthenticatedUser();
+        User loggedInUser = getAuthenticatedUser();
 
-     if (loggedInUser.getRole() == null) {
-         throw new ResponseStatusException(
-                 HttpStatus.FORBIDDEN,
-                 "User role is not configured"
-         );
-     }
+        if (loggedInUser.getRole() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "User role is not configured"
+            );
+        }
 
-     if (filter == null) {
-         filter = new LeadFilterDTO();
-     }
+        if (filter == null) {
+            filter = new LeadFilterDTO();
+        }
 
-     // Validate enquiry ID range
-     Long idFrom = filter.getEnquiryIdFrom();
-     Long idTo = filter.getEnquiryIdTo();
+        Long idFrom = filter.getEnquiryIdFrom();
+        Long idTo = filter.getEnquiryIdTo();
 
-     if (idFrom != null && idFrom <= 0) {
-         throw new ResponseStatusException(
-                 HttpStatus.BAD_REQUEST,
-                 "Invalid starting enquiry ID"
-         );
-     }
+        if (idFrom != null && idFrom <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid starting enquiry ID"
+            );
+        }
 
-     if (idTo != null && idTo <= 0) {
-         throw new ResponseStatusException(
-                 HttpStatus.BAD_REQUEST,
-                 "Invalid ending enquiry ID"
-         );
-     }
+        if (idTo != null && idTo <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid ending enquiry ID"
+            );
+        }
 
-     if (idFrom != null && idTo != null && idFrom > idTo) {
-         throw new ResponseStatusException(
-                 HttpStatus.BAD_REQUEST,
-                 "Starting enquiry ID cannot be greater than ending ID"
-         );
-     }
+        if (idFrom != null && idTo != null && idFrom > idTo) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Starting enquiry ID cannot be greater than ending ID"
+            );
+        }
 
-     // Validate assignment status
-     String assignmentStatus = filter.getAssignmentStatus();
+        String assignmentStatus = filter.getAssignmentStatus();
 
-     if (assignmentStatus == null || assignmentStatus.trim().isEmpty()) {
-         assignmentStatus = "ALL";
-     } else {
-         assignmentStatus = assignmentStatus.trim().toUpperCase(Locale.ROOT);
-     }
+        if (assignmentStatus == null
+                || assignmentStatus.trim().isEmpty()) {
+            assignmentStatus = "ALL";
+        } else {
+            assignmentStatus =
+                    assignmentStatus.trim().toUpperCase(Locale.ROOT);
+        }
 
-     if (!assignmentStatus.equals("ALL")
-             && !assignmentStatus.equals("ASSIGNED")
-             && !assignmentStatus.equals("UNASSIGNED")) {
+        if (!assignmentStatus.equals("ALL")
+                && !assignmentStatus.equals("ASSIGNED")
+                && !assignmentStatus.equals("UNASSIGNED")) {
 
-         throw new ResponseStatusException(
-                 HttpStatus.BAD_REQUEST,
-                 "Invalid assignment status"
-         );
-     }
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid assignment status"
+            );
+        }
 
-     // Clean search text
-     String search = filter.getSearch();
+        String search = filter.getSearch();
 
-     if (search != null) {
-         search = search.trim();
+        if (search != null) {
+            search = search.trim();
 
-         if (search.isEmpty()) {
-             search = null;
-         }
-     }
+            if (search.isEmpty()) {
+                search = null;
+            }
+        }
 
-     UserRole role = loggedInUser.getRole();
+        UserRole role = loggedInUser.getRole();
 
-     boolean includeAll = false;
-     boolean includeUnassigned = false;
+        boolean includeAll = false;
+        boolean includeUnassigned = false;
 
-     List<Long> visibleUserIds;
+        List<Long> visibleUserIds;
 
-     switch (role) {
+        switch (role) {
 
-         case ADMIN:
+            case ADMIN:
 
-             // ADMIN can view all enquiries
-             includeAll = true;
-             includeUnassigned = true;
+                includeAll = true;
+                includeUnassigned = true;
+                visibleUserIds = Collections.singletonList(-1L);
 
-             // Non-empty list required by the repository query
-             visibleUserIds = Collections.singletonList(-1L);
+                break;
 
-             break;
+            case MANAGER:
+            case TEAM_LEAD:
 
-         case MANAGER:
-         case TEAM_LEAD:
+                Set<Long> teamUserIds =
+                        getVisibleUserIds(loggedInUser);
 
-             // Own team + unassigned enquiries
-             Set<Long> teamUserIds = getVisibleUserIds(loggedInUser);
+                if (teamUserIds.isEmpty()) {
+                    return Page.empty(pageable);
+                }
 
-             if (teamUserIds.isEmpty()) {
-                 return Page.empty(pageable);
-             }
+                visibleUserIds = new ArrayList<>(teamUserIds);
+                includeUnassigned = true;
 
-             visibleUserIds = new ArrayList<>(teamUserIds);
-             includeUnassigned = true;
+                break;
 
-             break;
+            case SALES:
 
-         case SALES:
+                visibleUserIds = new ArrayList<>(
+                        getVisibleUserIds(loggedInUser)
+                );
 
-             // SALES can view only own assigned enquiries
-             visibleUserIds = new ArrayList<>(
-                     getVisibleUserIds(loggedInUser)
-             );
+                if (visibleUserIds.isEmpty()) {
+                    return Page.empty(pageable);
+                }
 
-             if (visibleUserIds.isEmpty()) {
-                 return Page.empty(pageable);
-             }
+                includeUnassigned = false;
 
-             includeUnassigned = false;
+                break;
 
-             break;
+            default:
 
-         default:
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You are not authorized to view leads"
+                );
+        }
 
-             throw new ResponseStatusException(
-                     HttpStatus.FORBIDDEN,
-                     "You are not authorized to view leads"
-             );
-     }
+        Page<Lead> leads = leadRepository.findFilteredLeads(
+                idFrom,
+                idTo,
+                assignmentStatus,
+                filter.getAssignedToId(),
+                filter.getImportBatchId(),
+                filter.getStatus(),
+                filter.getProduct(),
+                search,
+                visibleUserIds,
+                includeAll,
+                includeUnassigned,
+                pageable
+        );
 
-     Page<Lead> leads = leadRepository.findFilteredLeads(
-    	        idFrom,
-    	        idTo,
-    	        assignmentStatus,
-    	        filter.getAssignedToId(),
-    	        filter.getImportBatchId(),
-    	        filter.getStatus(),
-    	        filter.getProduct(),
-    	        search,
-    	        visibleUserIds,
-    	        includeAll,
-    	        includeUnassigned,
-    	        pageable
-    	);
-     return toDTOPage(leads);
- }
-    
-    
+        return toDTOPage(leads);
+    }
+
     // =========================================
     // GET LEADS ASSIGNED TO A USER
     // =========================================
@@ -411,7 +407,10 @@ public class LeadServiceImpl implements LeadService {
     @Override
     @Transactional(readOnly = true)
     public List<LeadResponseDTO> getLeadsByAssignedTo(Long userId) {
-        return getLeadsByAssignedTo(userId, defaultPageable()).getContent();
+        return getLeadsByAssignedTo(
+                userId,
+                defaultPageable()
+        ).getContent();
     }
 
     // =========================================
@@ -458,7 +457,9 @@ public class LeadServiceImpl implements LeadService {
         }
 
         if (role != UserRole.ADMIN
-                && !isUnderUserHierarchy(salesUser, loggedInUser.getId())) {
+                && !isUnderUserHierarchy(
+                        salesUser,
+                        loggedInUser.getId())) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -474,7 +475,10 @@ public class LeadServiceImpl implements LeadService {
     @Override
     @Transactional(readOnly = true)
     public List<LeadResponseDTO> getLeadsBySalesUser(Long userId) {
-        return getLeadsBySalesUser(userId, defaultPageable()).getContent();
+        return getLeadsBySalesUser(
+                userId,
+                defaultPageable()
+        ).getContent();
     }
 
     // =========================================
@@ -542,7 +546,10 @@ public class LeadServiceImpl implements LeadService {
     @Override
     @Transactional(readOnly = true)
     public List<LeadResponseDTO> getTeamLeads(Long supervisorId) {
-        return getTeamLeads(supervisorId, defaultPageable()).getContent();
+        return getTeamLeads(
+                supervisorId,
+                defaultPageable()
+        ).getContent();
     }
 
     // =========================================
@@ -604,8 +611,7 @@ public class LeadServiceImpl implements LeadService {
             if (visibleUserIds.isEmpty()
                     || !leadRepository.existsByIdAndAssignedTo_IdIn(
                             id,
-                            visibleUserIds
-                    )) {
+                            visibleUserIds)) {
 
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
@@ -656,8 +662,7 @@ public class LeadServiceImpl implements LeadService {
             if (visibleUserIds.isEmpty()
                     || !leadRepository.existsByIdAndAssignedTo_IdIn(
                             id,
-                            visibleUserIds
-                    )) {
+                            visibleUserIds)) {
 
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
@@ -692,57 +697,17 @@ public class LeadServiceImpl implements LeadService {
     }
 
     // =========================================
-    // DELETE LEAD - ADMIN ONLY
+    // SAFE LEAD / ENQUIRY DELETE
     // =========================================
 
     @Override
     @Transactional
     public void deleteLead(Long id) {
 
-        User loggedInUser = getAuthenticatedUser();
-
-        if (loggedInUser.getRole() != UserRole.ADMIN) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only ADMIN can delete leads"
-            );
-        }
-
         if (id == null || id <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Valid lead ID is required"
-            );
-        }
-
-        Lead lead = leadRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Lead not found with id: " + id
-                ));
-
-        leadRepository.delete(lead);
-    }
-
-    // =========================================
-    // ASSIGN / REASSIGN LEAD
-    // =========================================
-
-    @Override
-    @Transactional
-    public LeadResponseDTO assignLead(Long leadId, Long assignedToId) {
-
-        if (leadId == null || leadId <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Valid Lead ID is required"
-            );
-        }
-
-        if (assignedToId == null || assignedToId <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Valid User ID is required"
+                    "Valid Enquiry ID is required"
             );
         }
 
@@ -755,71 +720,87 @@ public class LeadServiceImpl implements LeadService {
             );
         }
 
-        UserRole role = loggedInUser.getRole();
+        Lead lead = leadRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Enquiry not found: " + id
+                ));
 
-        if (role != UserRole.ADMIN
-                && role != UserRole.MANAGER
-                && role != UserRole.TEAM_LEAD) {
+        // Converted Customer enquiries cannot be deleted
 
+        Number customerCount = (Number) entityManager
+                .createNativeQuery(
+                        "SELECT COUNT(*) FROM customers WHERE source_lead_id = :id"
+                )
+                .setParameter("id", id)
+                .getSingleResult();
+
+        if (customerCount.longValue() > 0) {
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "You are not allowed to assign leads"
+                    HttpStatus.CONFLICT,
+                    "This enquiry is already converted to Customer and cannot be deleted"
             );
         }
 
-        Lead lead = leadRepository.findById(leadId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Lead not found"
-                ));
+        boolean isAdmin =
+                loggedInUser.getRole() == UserRole.ADMIN;
 
-        User targetUser = userRepository.findById(assignedToId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "User not found"
-                ));
-
-        if (role != UserRole.ADMIN) {
-
-            boolean belongsToHierarchy =
-                    isUnderUserHierarchy(targetUser, loggedInUser.getId());
-
-            if (!belongsToHierarchy) {
-                throw new ResponseStatusException(
-                        HttpStatus.FORBIDDEN,
-                        "You can assign leads only to users within your hierarchy"
+        boolean isAssignedToLoggedInUser =
+                lead.getAssignedTo() != null
+                && loggedInUser.getId().equals(
+                        lead.getAssignedTo().getId()
                 );
-            }
+
+        boolean isUnassigned =
+                lead.getAssignedTo() == null;
+
+        if (!isAdmin
+                && !isAssignedToLoggedInUser
+                && !isUnassigned) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not authorized to delete this enquiry"
+            );
         }
 
-        lead.setAssignedTo(targetUser);
-        lead.setUpdatedAt(LocalDateTime.now());
+        deleteLeadChildren(id);
 
-        Lead updatedLead = leadRepository.save(lead);
+        leadRepository.delete(lead);
 
-        NotificationRequestDTO request = new NotificationRequestDTO();
+        entityManager.flush();
+    }
 
-        request.setType(NotificationType.LEAD_ASSIGNED);
-        request.setCategory(NotificationCategory.SALES);
-        request.setPriority(NotificationPriority.NORMAL);
+    // =========================================
+    // DELETE LEAD CHILD RECORDS
+    // =========================================
 
-        request.setTitle("New Lead Assigned");
-        request.setMessage(
-                "Lead #" + updatedLead.getId()
-                        + " has been assigned to you."
-        );
+    private void deleteLeadChildren(Long leadId) {
 
-        request.setReferenceType("LEAD");
-        request.setReferenceId(updatedLead.getId());
-        request.setActionUrl("/leads/" + updatedLead.getId());
+        String[] tables = {
+                "crm_tasks",
+                "follow_ups",
+                "lead_activities",
+                "lead_commercial",
+                "lead_documents",
+                "lead_follow_ups",
+                "lead_notes",
+                "lead_products",
+                "lead_status_history",
+                "quotations",
+                "scheduled_calls",
+                "tasks"
+        };
 
-        notificationService.createNotification(
-                targetUser.getId(),
-                loggedInUser.getId(),
-                request
-        );
+        for (String table : tables) {
 
-        return LeadMapper.toResponseDTO(updatedLead);
+            entityManager.createNativeQuery(
+                    "DELETE FROM " + table
+                    + " WHERE lead_id = :leadId"
+            )
+            .setParameter("leadId", leadId)
+            .executeUpdate();
+        }
     }
 
     // =========================================
@@ -890,194 +871,221 @@ public class LeadServiceImpl implements LeadService {
         }
 
         return toDTOPage(
-                leadRepository.findByAssignedTo_Id(user.getId(), pageable)
+                leadRepository.findByAssignedTo_Id(
+                        user.getId(),
+                        pageable
+                )
         );
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<LeadResponseDTO> getMyLeads(Long userId) {
-        return getMyLeads(userId, defaultPageable()).getContent();
+        return getMyLeads(
+                userId,
+                defaultPageable()
+        ).getContent();
     }
 
-    
-    
+    // =========================================
+    // DAILY / MONTHLY / YEARLY LEAD SUMMARY
+    // =========================================
 
-@Override
-@Transactional(readOnly = true)
-public List<LeadDateSummaryDTO> getLeadDateSummary(
-        LeadFilterDTO filter,
-        String groupBy) {
+    @Override
+    @Transactional(readOnly = true)
+    public List<LeadDateSummaryDTO> getLeadDateSummary(
+            LeadFilterDTO filter,
+            String groupBy) {
 
-    User loggedInUser = getAuthenticatedUser();
+        User loggedInUser = getAuthenticatedUser();
 
-    if (loggedInUser.getRole() == null) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "User role is not configured"
-        );
-    }
-
-    if (filter == null) {
-        filter = new LeadFilterDTO();
-    }
-
-    // Validate grouping
-    if (groupBy == null) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Grouping mode is required"
-        );
-    }
-
-    groupBy = groupBy.trim().toUpperCase(Locale.ROOT);
-
-    if (!groupBy.equals("DAY")
-            && !groupBy.equals("MONTH")
-            && !groupBy.equals("YEAR")) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Invalid grouping mode"
-        );
-    }
-
-    // Validate enquiry ID range
-    Long idFrom = filter.getEnquiryIdFrom();
-    Long idTo = filter.getEnquiryIdTo();
-
-    if ((idFrom != null && idFrom <= 0)
-            || (idTo != null && idTo <= 0)
-            || (idFrom != null && idTo != null && idFrom > idTo)) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Invalid enquiry ID range"
-        );
-    }
-
-    // Assignment filter
-    String assignmentStatus = filter.getAssignmentStatus();
-
-    if (assignmentStatus == null || assignmentStatus.trim().isEmpty()) {
-        assignmentStatus = "ALL";
-    } else {
-        assignmentStatus = assignmentStatus.trim().toUpperCase(Locale.ROOT);
-    }
-
-    if (!assignmentStatus.equals("ALL")
-            && !assignmentStatus.equals("ASSIGNED")
-            && !assignmentStatus.equals("UNASSIGNED")) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Invalid assignment status"
-        );
-    }
-
-    // Search
-    String search = filter.getSearch();
-
-    if (search != null) {
-        search = search.trim();
-
-        if (search.isEmpty()) {
-            search = null;
-        }
-    }
-
-    // Role-based visibility
-    UserRole role = loggedInUser.getRole();
-
-    boolean includeAll = false;
-    boolean includeUnassigned = false;
-
-    List<Long> visibleUserIds;
-
-    switch (role) {
-
-        case ADMIN:
-            includeAll = true;
-            includeUnassigned = true;
-            visibleUserIds = Collections.singletonList(-1L);
-            break;
-
-        case MANAGER:
-        case TEAM_LEAD:
-
-            Set<Long> teamUserIds = getVisibleUserIds(loggedInUser);
-
-            if (teamUserIds.isEmpty()) {
-                return Collections.emptyList();
-            }
-
-            visibleUserIds = new ArrayList<>(teamUserIds);
-            includeUnassigned = true;
-            break;
-
-        case SALES:
-
-            visibleUserIds = new ArrayList<>(
-                    getVisibleUserIds(loggedInUser)
-            );
-
-            if (visibleUserIds.isEmpty()) {
-                return Collections.emptyList();
-            }
-
-            includeUnassigned = false;
-            break;
-
-        default:
+        if (loggedInUser.getRole() == null) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "You are not authorized to view leads"
+                    "User role is not configured"
             );
-    }
-
-    // Execute database aggregation
-    List<Object[]> results = leadRepository.getLeadDateSummary(
-            groupBy,
-            idFrom,
-            idTo,
-            assignmentStatus,
-            filter.getAssignedToId(),
-            filter.getImportBatchId(),
-            filter.getStatus() == null ? null : filter.getStatus().name(),
-            filter.getProduct() == null ? null : filter.getProduct().name(),
-            search,
-            visibleUserIds,
-            includeAll,
-            includeUnassigned
-    );
-
-    // Convert database result into DTO
-    List<LeadDateSummaryDTO> summary = new ArrayList<>();
-
-    for (Object[] row : results) {
-    	if (row[0] == null) {
-    	    continue;
-    	}
-
-    	String key = row[0].toString();
-        Long count = ((Number) row[1]).longValue();
-
-        String label;
-
-        if ("DAY".equals(groupBy)) {
-            label = LocalDate.parse(key)
-                    .format(DateTimeFormatter.ofPattern(
-                            "dd MMM yyyy", Locale.ENGLISH));
-        } else if ("MONTH".equals(groupBy)) {
-            label = YearMonth.parse(key)
-                    .format(DateTimeFormatter.ofPattern(
-                            "MMM yyyy", Locale.ENGLISH));
-        } else {
-            label = key;
         }
 
-        summary.add(new LeadDateSummaryDTO(key, label, count));
-    }
+        if (filter == null) {
+            filter = new LeadFilterDTO();
+        }
 
-    return summary;
-}
+        if (groupBy == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Grouping mode is required"
+            );
+        }
+
+        groupBy = groupBy.trim().toUpperCase(Locale.ROOT);
+
+        if (!groupBy.equals("DAY")
+                && !groupBy.equals("MONTH")
+                && !groupBy.equals("YEAR")) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid grouping mode"
+            );
+        }
+
+        Long idFrom = filter.getEnquiryIdFrom();
+        Long idTo = filter.getEnquiryIdTo();
+
+        if ((idFrom != null && idFrom <= 0)
+                || (idTo != null && idTo <= 0)
+                || (idFrom != null && idTo != null && idFrom > idTo)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid enquiry ID range"
+            );
+        }
+
+        String assignmentStatus = filter.getAssignmentStatus();
+
+        if (assignmentStatus == null
+                || assignmentStatus.trim().isEmpty()) {
+            assignmentStatus = "ALL";
+        } else {
+            assignmentStatus =
+                    assignmentStatus.trim().toUpperCase(Locale.ROOT);
+        }
+
+        if (!assignmentStatus.equals("ALL")
+                && !assignmentStatus.equals("ASSIGNED")
+                && !assignmentStatus.equals("UNASSIGNED")) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid assignment status"
+            );
+        }
+
+        String search = filter.getSearch();
+
+        if (search != null) {
+            search = search.trim();
+
+            if (search.isEmpty()) {
+                search = null;
+            }
+        }
+
+        UserRole role = loggedInUser.getRole();
+
+        boolean includeAll = false;
+        boolean includeUnassigned = false;
+
+        List<Long> visibleUserIds;
+
+        switch (role) {
+
+            case ADMIN:
+
+                includeAll = true;
+                includeUnassigned = true;
+                visibleUserIds = Collections.singletonList(-1L);
+
+                break;
+
+            case MANAGER:
+            case TEAM_LEAD:
+
+                Set<Long> teamUserIds =
+                        getVisibleUserIds(loggedInUser);
+
+                if (teamUserIds.isEmpty()) {
+                    return Collections.emptyList();
+                }
+
+                visibleUserIds = new ArrayList<>(teamUserIds);
+                includeUnassigned = true;
+
+                break;
+
+            case SALES:
+
+                visibleUserIds = new ArrayList<>(
+                        getVisibleUserIds(loggedInUser)
+                );
+
+                if (visibleUserIds.isEmpty()) {
+                    return Collections.emptyList();
+                }
+
+                includeUnassigned = false;
+
+                break;
+
+            default:
+
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You are not authorized to view leads"
+                );
+        }
+
+        List<Object[]> results =
+                leadRepository.getLeadDateSummary(
+                        groupBy,
+                        idFrom,
+                        idTo,
+                        assignmentStatus,
+                        filter.getAssignedToId(),
+                        filter.getImportBatchId(),
+                        filter.getStatus() == null
+                                ? null
+                                : filter.getStatus().name(),
+                        filter.getProduct() == null
+                                ? null
+                                : filter.getProduct().name(),
+                        search,
+                        visibleUserIds,
+                        includeAll,
+                        includeUnassigned
+                );
+
+        List<LeadDateSummaryDTO> summary = new ArrayList<>();
+
+        for (Object[] row : results) {
+
+            if (row[0] == null) {
+                continue;
+            }
+
+            String key = row[0].toString();
+            Long count = ((Number) row[1]).longValue();
+
+            String label;
+
+            if ("DAY".equals(groupBy)) {
+
+                label = LocalDate.parse(key)
+                        .format(DateTimeFormatter.ofPattern(
+                                "dd MMM yyyy",
+                                Locale.ENGLISH
+                        ));
+
+            } else if ("MONTH".equals(groupBy)) {
+
+                label = YearMonth.parse(key)
+                        .format(DateTimeFormatter.ofPattern(
+                                "MMM yyyy",
+                                Locale.ENGLISH
+                        ));
+
+            } else {
+                label = key;
+            }
+
+            summary.add(
+                    new LeadDateSummaryDTO(key, label, count)
+            );
+        }
+
+        return summary;
+    }
 
     // =========================================
     // RAW ENQUIRIES
@@ -1156,6 +1164,74 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
                 importStatus,
                 defaultPageable()
         ).getContent();
+    }
+    // =========================================
+    // ASSIGN LEAD
+    // =========================================
+
+    @Override
+    @Transactional
+    public LeadResponseDTO assignLead(Long leadId, Long assignedToId) {
+
+        if (leadId == null || leadId <= 0 ||
+                assignedToId == null || assignedToId <= 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Valid Lead ID and Assigned User ID are required"
+            );
+        }
+
+        User loggedInUser = getAuthenticatedUser();
+
+        UserRole role = loggedInUser.getRole();
+
+        if (role != UserRole.ADMIN
+                && role != UserRole.MANAGER
+                && role != UserRole.TEAM_LEAD) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not allowed to assign leads"
+            );
+        }
+
+        Lead lead = leadRepository.findById(leadId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Lead not found"
+                ));
+
+        User assignedUser = userRepository.findById(assignedToId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Assigned user not found"
+                ));
+
+        if (assignedUser.getRole() != UserRole.SALES) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Lead can only be assigned to a SALES user"
+            );
+        }
+
+        if (role != UserRole.ADMIN
+                && !isUnderUserHierarchy(
+                        assignedUser,
+                        loggedInUser.getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can assign leads only to your team members"
+            );
+        }
+
+        lead.setAssignedTo(assignedUser);
+        lead.setUpdatedAt(LocalDateTime.now());
+
+        Lead savedLead = leadRepository.save(lead);
+
+        return LeadMapper.toResponseDTO(savedLead);
     }
 
     // =========================================

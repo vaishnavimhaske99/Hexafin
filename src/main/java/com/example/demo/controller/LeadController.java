@@ -1,10 +1,12 @@
 
 package com.example.demo.controller;
-import com.example.demo.dto.LeadDateSummaryDTO;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.validation.Valid;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,11 +32,13 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.example.demo.dto.AssignLeadRequestDTO;
+import com.example.demo.dto.LeadDateSummaryDTO;
+import com.example.demo.dto.LeadFilterDTO;
+import com.example.demo.dto.LeadImportBatchDTO;
 import com.example.demo.dto.LeadRequestDTO;
 import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.Lead;
 import com.example.demo.entity.LeadImportBatch;
-import com.example.demo.entity.LeadImportStatus;
 import com.example.demo.entity.LeadStatus;
 import com.example.demo.entity.LoanProductType;
 import com.example.demo.entity.User;
@@ -41,9 +46,6 @@ import com.example.demo.repository.LeadImportBatchRepository;
 import com.example.demo.repository.LeadRepository;
 import com.example.demo.service.LeadService;
 
-import jakarta.validation.Valid;
-import com.example.demo.dto.LeadFilterDTO;
-import com.example.demo.dto.LeadImportBatchDTO;
 @RestController
 @RequestMapping("/api/leads")
 public class LeadController {
@@ -89,96 +91,6 @@ public class LeadController {
     }
 
     // =========================================
-    // ASSIGN LEAD - REQUEST BODY
-    // =========================================
-
-    @PutMapping("/{leadId}/assign")
-    public ResponseEntity<?> assignLead(
-            @PathVariable Long leadId,
-            @RequestBody AssignLeadRequestDTO request) {
-
-        if (request == null || request.getAssignedToId() == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Assigned user ID is required"
-            );
-        }
-
-        return ResponseEntity.ok(
-                leadService.assignLead(
-                        leadId,
-                        request.getAssignedToId()
-                )
-        );
-    }
-    
-    
- // =========================================
- // FILTERED LEADS - ADVANCED FILTERS
- // =========================================
-
- @GetMapping("/filtered")
- @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
- public Page<LeadResponseDTO> getFilteredLeads(
-
-         @RequestParam(required = false) Long enquiryIdFrom,
-
-         @RequestParam(required = false) Long enquiryIdTo,
-
-         @RequestParam(defaultValue = "ALL") String assignmentStatus,
-
-         @RequestParam(required = false) Long assignedToId,
-
-         @RequestParam(required = false) Long importBatchId,
-
-         @RequestParam(required = false) com.example.demo.entity.LeadStatus status,
-
-         @RequestParam(required = false) com.example.demo.entity.LoanProductType product,
-
-         @RequestParam(required = false) String search,
-
-         @RequestParam(defaultValue = "0") int page,
-
-         @RequestParam(defaultValue = "100") int size) {
-
-     LeadFilterDTO filter = new LeadFilterDTO();
-
-     filter.setEnquiryIdFrom(enquiryIdFrom);
-     filter.setEnquiryIdTo(enquiryIdTo);
-     filter.setAssignmentStatus(assignmentStatus);
-     filter.setAssignedToId(assignedToId);
-     filter.setImportBatchId(importBatchId);
-     filter.setStatus(status);
-     filter.setProduct(product);
-     filter.setSearch(search);
-
-     return leadService.getFilteredLeads( 
-             filter,
-             createPageable(page, size)
-     );
- }
-
-    // =========================================
-    // GET LEADS ASSIGNED TO SELECTED USER
-    // =========================================
-
-    @GetMapping("/assigned-to/{userId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
-    public Page<LeadResponseDTO> getLeadsAssignedToUser(
-            @PathVariable Long userId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "25") int size) {
-
-        return leadService.getLeadsByAssignedTo(
-                userId,
-                createPageable(page, size)
-        );
-    }
-    
-    
-
-
-    // =========================================
     // GET LOGGED-IN USER
     // =========================================
 
@@ -215,6 +127,7 @@ public class LeadController {
     // =========================================
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
     public LeadResponseDTO createLead(
             @Valid @RequestBody LeadRequestDTO request) {
 
@@ -236,40 +149,73 @@ public class LeadController {
         );
     }
 
-    
+    // =========================================
+    // FILTERED LEADS
+    // =========================================
 
-@GetMapping("/date-summary")
-@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
-public List<LeadDateSummaryDTO> getLeadDateSummary(
+    @GetMapping("/filtered")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
+    public Page<LeadResponseDTO> getFilteredLeads(
 
-        @RequestParam(defaultValue = "DAY") String groupBy,
+            @RequestParam(required = false) Long enquiryIdFrom,
+            @RequestParam(required = false) Long enquiryIdTo,
+            @RequestParam(defaultValue = "ALL") String assignmentStatus,
+            @RequestParam(required = false) Long assignedToId,
+            @RequestParam(required = false) Long importBatchId,
+            @RequestParam(required = false) LeadStatus status,
+            @RequestParam(required = false) LoanProductType product,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "100") int size) {
 
-        @RequestParam(required = false) Long enquiryIdFrom,
-        @RequestParam(required = false) Long enquiryIdTo,
+        LeadFilterDTO filter = new LeadFilterDTO();
 
-        @RequestParam(defaultValue = "ALL") String assignmentStatus,
-        @RequestParam(required = false) Long assignedToId,
-        @RequestParam(required = false) Long importBatchId,
+        filter.setEnquiryIdFrom(enquiryIdFrom);
+        filter.setEnquiryIdTo(enquiryIdTo);
+        filter.setAssignmentStatus(assignmentStatus);
+        filter.setAssignedToId(assignedToId);
+        filter.setImportBatchId(importBatchId);
+        filter.setStatus(status);
+        filter.setProduct(product);
+        filter.setSearch(search);
 
-        @RequestParam(required = false) LeadStatus status,
-        @RequestParam(required = false) LoanProductType product,
-        @RequestParam(required = false) String search
+        return leadService.getFilteredLeads(
+                filter,
+                createPageable(page, size)
+        );
+    }
 
-) {
+    // =========================================
+    // DAILY / MONTHLY / YEARLY SUMMARY
+    // =========================================
 
-    LeadFilterDTO filter = new LeadFilterDTO();
+    @GetMapping("/date-summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
+    public List<LeadDateSummaryDTO> getLeadDateSummary(
 
-    filter.setEnquiryIdFrom(enquiryIdFrom);
-    filter.setEnquiryIdTo(enquiryIdTo);
-    filter.setAssignmentStatus(assignmentStatus);
-    filter.setAssignedToId(assignedToId);
-    filter.setImportBatchId(importBatchId);
-    filter.setStatus(status);
-    filter.setProduct(product);
-    filter.setSearch(search);
+            @RequestParam(defaultValue = "DAY") String groupBy,
+            @RequestParam(required = false) Long enquiryIdFrom,
+            @RequestParam(required = false) Long enquiryIdTo,
+            @RequestParam(defaultValue = "ALL") String assignmentStatus,
+            @RequestParam(required = false) Long assignedToId,
+            @RequestParam(required = false) Long importBatchId,
+            @RequestParam(required = false) LeadStatus status,
+            @RequestParam(required = false) LoanProductType product,
+            @RequestParam(required = false) String search) {
 
-    return leadService.getLeadDateSummary(filter, groupBy);
-}
+        LeadFilterDTO filter = new LeadFilterDTO();
+
+        filter.setEnquiryIdFrom(enquiryIdFrom);
+        filter.setEnquiryIdTo(enquiryIdTo);
+        filter.setAssignmentStatus(assignmentStatus);
+        filter.setAssignedToId(assignedToId);
+        filter.setImportBatchId(importBatchId);
+        filter.setStatus(status);
+        filter.setProduct(product);
+        filter.setSearch(search);
+
+        return leadService.getLeadDateSummary(filter, groupBy);
+    }
 
     // =========================================
     // GET LEAD BY ID
@@ -287,7 +233,7 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
     // =========================================
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SALES')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
     public LeadResponseDTO updateLead(
             @PathVariable Long id,
             @Valid @RequestBody LeadRequestDTO request) {
@@ -296,14 +242,22 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
     }
 
     // =========================================
-    // DELETE LEAD - ADMIN ONLY
+    // DELETE LEAD
+    // ADMIN / ASSIGNED USER / UNASSIGNED LEAD
+    // Actual permission checked in LeadServiceImpl
     // =========================================
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public void deleteLead(@PathVariable Long id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
+    public ResponseEntity<?> deleteLead(@PathVariable Long id) {
 
         leadService.deleteLead(id);
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("message", "Lead deleted successfully");
+        response.put("leadId", id);
+
+        return ResponseEntity.ok(response);
     }
 
     // =========================================
@@ -320,6 +274,23 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
 
         return leadService.getMyLeads(
                 user.getId(),
+                createPageable(page, size)
+        );
+    }
+
+    // =========================================
+    // GET LEADS ASSIGNED TO SELECTED USER
+    // =========================================
+
+    @GetMapping("/assigned-to/{userId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
+    public Page<LeadResponseDTO> getLeadsAssignedToUser(
+            @PathVariable Long userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+
+        return leadService.getLeadsByAssignedTo(
+                userId,
                 createPageable(page, size)
         );
     }
@@ -370,17 +341,115 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
     }
 
     // =========================================
-    // ASSIGN / REASSIGN LEAD
-    // ADMIN, MANAGER, TEAM_LEAD
+    // ASSIGN LEAD - REQUEST BODY
+    // PUT /api/leads/{leadId}/assign
+    // =========================================
+
+    @PutMapping("/{leadId}/assign")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+    public ResponseEntity<?> assignLead(
+            @PathVariable Long leadId,
+            @Valid @RequestBody AssignLeadRequestDTO request) {
+
+        if (request == null || request.getAssignedToId() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Assigned user ID is required"
+            );
+        }
+
+        return ResponseEntity.ok(
+                leadService.assignLead(
+                        leadId,
+                        request.getAssignedToId()
+                )
+        );
+    }
+
+    // =========================================
+    // ASSIGN / REASSIGN LEAD - PATH VARIABLE
+    // PUT /api/leads/{leadId}/assign/{assignedToId}
     // =========================================
 
     @PutMapping("/{leadId}/assign/{assignedToId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
-    public LeadResponseDTO assignLead(
+    public LeadResponseDTO assignLeadByPath(
             @PathVariable Long leadId,
             @PathVariable Long assignedToId) {
 
         return leadService.assignLead(leadId, assignedToId);
+    }
+
+    // =========================================
+    // BULK ASSIGN / REASSIGN LEADS
+    // =========================================
+
+    @PutMapping("/bulk-assign")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+    @Transactional
+    public ResponseEntity<?> bulkAssignLeads(
+            @RequestBody Map<String, Object> request) {
+
+        if (request == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Request body is required"
+            );
+        }
+
+        Object idsObject = request.get("leadIds");
+        Object assignedObject = request.get("assignedToId");
+
+        if (!(idsObject instanceof List<?>) || assignedObject == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Lead IDs and assigned user ID are required"
+            );
+        }
+
+        List<Long> leadIds;
+
+        try {
+            leadIds = ((List<?>) idsObject).stream()
+                    .map(id -> Long.valueOf(id.toString()))
+                    .distinct()
+                    .toList();
+
+        } catch (Exception e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid lead IDs"
+            );
+        }
+
+        Long assignedToId;
+
+        try {
+            assignedToId = Long.valueOf(assignedObject.toString());
+
+        } catch (Exception e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid assigned user ID"
+            );
+        }
+
+        if (leadIds.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Select at least one lead"
+            );
+        }
+
+        for (Long leadId : leadIds) {
+            leadService.assignLead(leadId, assignedToId);
+        }
+
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("message", "Leads assigned successfully");
+        response.put("assignedCount", leadIds.size());
+
+        return ResponseEntity.ok(response);
     }
 
     // =========================================
@@ -405,7 +474,7 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
     @GetMapping("/raw/status/{importStatus}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
     public Page<LeadResponseDTO> getRawLeadsByImportStatus(
-            @PathVariable LeadImportStatus importStatus,
+            @PathVariable com.example.demo.entity.LeadImportStatus importStatus,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
 
@@ -438,12 +507,8 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
             @RequestParam(defaultValue = "25") int size,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Long enquiryId) {
-        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid page or size"
-            );
-        }
+
+        Pageable pageable = createPageable(page, size);
 
         LeadImportBatch batch = batchRepository.findById(batchId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -451,11 +516,10 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
                         "Import batch not found"
                 ));
 
-        Pageable pageable = createPageable(page, size);
-
-        String searchText = (search == null || search.trim().isEmpty())
-                ? null
-                : search.trim();
+        String searchText =
+                (search == null || search.trim().isEmpty())
+                        ? null
+                        : search.trim();
 
         Page<Lead> leadPage = leadRepository.searchBatchLeads(
                 batchId,
@@ -463,6 +527,7 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
                 searchText,
                 pageable
         );
+
         List<Map<String, Object>> rows = leadPage.getContent()
                 .stream()
                 .map(lead -> {
@@ -494,7 +559,8 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
                     row.put(
                             "assignedToName",
                             lead.getAssignedTo() != null
-                                    ? lead.getAssignedTo().getFirstName() + " "
+                                    ? lead.getAssignedTo().getFirstName()
+                                            + " "
                                             + lead.getAssignedTo().getLastName()
                                     : null
                     );
@@ -510,6 +576,7 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
                     batch.getHeadersJson(),
                     new TypeReference<List<String>>() {}
             );
+
         } catch (Exception e) {
             headers = List.of();
         }
@@ -528,207 +595,184 @@ public List<LeadDateSummaryDTO> getLeadDateSummary(
         return response;
     }
 
-@GetMapping("/import-batches")
-@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
-public ResponseEntity<List<LeadImportBatchDTO>> getAllImportBatches() {
+    // =========================================
+    // GET ALL IMPORT BATCHES
+    // =========================================
 
-    List<LeadImportBatchDTO> batches =
-            batchRepository.findAll(
-                    Sort.by(Sort.Direction.DESC, "createdAt")
-            ).stream()
-            .map(batch -> {
+    @GetMapping("/import-batches")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+    public ResponseEntity<List<LeadImportBatchDTO>> getAllImportBatches() {
 
-                LeadImportBatchDTO dto = new LeadImportBatchDTO();
+        List<LeadImportBatchDTO> batches =
+                batchRepository.findAll(
+                        Sort.by(Sort.Direction.DESC, "createdAt")
+                ).stream()
+                .map(batch -> {
 
-                dto.setId(batch.getId());
-                dto.setFileName(batch.getFileName());
-                dto.setSheetName(batch.getSheetName());
-                dto.setCreatedAt(batch.getCreatedAt());
-                dto.setTotalRows(batch.getTotalRows());
-                dto.setSavedCount(batch.getSavedCount());
+                    LeadImportBatchDTO dto = new LeadImportBatchDTO();
 
-                if (batch.getUploadedBy() != null) {
+                    dto.setId(batch.getId());
+                    dto.setFileName(batch.getFileName());
+                    dto.setSheetName(batch.getSheetName());
+                    dto.setCreatedAt(batch.getCreatedAt());
+                    dto.setTotalRows(batch.getTotalRows());
+                    dto.setSavedCount(batch.getSavedCount());
 
-                    dto.setUploadedById(
-                            batch.getUploadedBy().getId()
-                    );
+                    if (batch.getUploadedBy() != null) {
 
-                    dto.setUploadedByName(
-                            batch.getUploadedBy().getFirstName()
-                            + " "
-                            + (batch.getUploadedBy().getLastName() == null
-                                    ? ""
-                                    : batch.getUploadedBy().getLastName())
-                    );
+                        dto.setUploadedById(
+                                batch.getUploadedBy().getId()
+                        );
 
-                    dto.setUploadedByEmail(
-                            batch.getUploadedBy().getEmail()
-                    );
-                }
+                        dto.setUploadedByName(
+                                batch.getUploadedBy().getFirstName()
+                                        + " "
+                                        + (batch.getUploadedBy().getLastName() == null
+                                                ? ""
+                                                : batch.getUploadedBy().getLastName())
+                        );
 
-                return dto;
-            })
-            .toList();
+                        dto.setUploadedByEmail(
+                                batch.getUploadedBy().getEmail()
+                        );
+                    }
 
-    return ResponseEntity.ok(batches);
-}
+                    return dto;
+                })
+                .toList();
 
+        return ResponseEntity.ok(batches);
+    }
 
-//=========================================
-//RENAME SHEET
-//=========================================
+    // =========================================
+    // RENAME SHEET
+    // =========================================
 
-@PutMapping("/import-batches/{batchId}/rename")
-@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
-public ResponseEntity<?> renameImportBatch(
-     @PathVariable Long batchId,
-     @RequestBody Map<String, String> request) {
+    @PutMapping("/import-batches/{batchId}/rename")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+    public ResponseEntity<?> renameImportBatch(
+            @PathVariable Long batchId,
+            @RequestBody Map<String, String> request) {
 
- String newSheetName = request.get("sheetName");
+        if (request == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Request body is required"
+            );
+        }
 
- if (newSheetName == null || newSheetName.trim().isEmpty()) {
-     throw new ResponseStatusException(
-             HttpStatus.BAD_REQUEST,
-             "Sheet name is required"
-     );
- }
+        String newSheetName = request.get("sheetName");
 
- LeadImportBatch batch = batchRepository.findById(batchId)
-         .orElseThrow(() -> new ResponseStatusException(
-                 HttpStatus.NOT_FOUND,
-                 "Import batch not found"
-         ));
+        if (newSheetName == null || newSheetName.trim().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Sheet name is required"
+            );
+        }
 
- batch.setSheetName(newSheetName.trim());
- batchRepository.save(batch);
+        LeadImportBatch batch = batchRepository.findById(batchId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Import batch not found"
+                ));
 
- Map<String, Object> response = new LinkedHashMap<>();
- response.put("message", "Sheet renamed successfully");
- response.put("batchId", batch.getId());
- response.put("sheetName", batch.getSheetName());
+        batch.setSheetName(newSheetName.trim());
+        batchRepository.save(batch);
 
- return ResponseEntity.ok(response);
-}
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("message", "Sheet renamed successfully");
+        response.put("batchId", batch.getId());
+        response.put("sheetName", batch.getSheetName());
 
+        return ResponseEntity.ok(response);
+    }
 
-//=========================================
-//DELETE SHEET - PERMANENT DELETE
-//ADMIN ONLY
-//=========================================
+    // =========================================
+    // DELETE SHEET - PERMANENT DELETE
+    // ADMIN ONLY
+    // =========================================
 
-@DeleteMapping("/import-batches/{batchId}")
-@PreAuthorize("hasRole('ADMIN')")
-@Transactional
-public ResponseEntity<?> deleteImportBatch(
-     @PathVariable Long batchId) {
+    @DeleteMapping("/import-batches/{batchId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public ResponseEntity<?> deleteImportBatch(
+            @PathVariable Long batchId) {
 
- LeadImportBatch batch = batchRepository.findById(batchId)
-         .orElseThrow(() -> new ResponseStatusException(
-                 HttpStatus.NOT_FOUND,
-                 "Import batch not found"
-         ));
+        LeadImportBatch batch = batchRepository.findById(batchId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Import batch not found"
+                ));
 
- List<Lead> batchLeads =
-         leadRepository.findByImportBatch_Id(batchId);
+        List<Lead> batchLeads =
+                leadRepository.findByImportBatch_Id(batchId);
 
- int deletedLeadCount = batchLeads.size();
+        int deletedLeadCount = batchLeads.size();
 
- // First delete all leads belonging to this sheet
- leadRepository.deleteAll(batchLeads);
+        // Delete each lead through service:
+        // child records are deleted and converted customers are protected.
 
- // Then delete the sheet
- batchRepository.delete(batch);
+        for (Lead lead : batchLeads) {
+            leadService.deleteLead(lead.getId());
+        }
 
- Map<String, Object> response = new LinkedHashMap<>();
- response.put("message", "Sheet and its leads deleted successfully");
- response.put("batchId", batchId);
- response.put("deletedLeads", deletedLeadCount);
+        batchRepository.delete(batch);
 
- return ResponseEntity.ok(response);
-}
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("message", "Sheet and its leads deleted successfully");
+        response.put("batchId", batchId);
+        response.put("deletedLeads", deletedLeadCount);
 
+        return ResponseEntity.ok(response);
+    }
 
+    // =========================================
+    // BULK DELETE LEADS
+    // ADMIN ONLY
+    // =========================================
 
-//=========================================
-//BULK ASSIGN / REASSIGN LEADS
-//ADMIN, MANAGER, TEAM_LEAD
-//=========================================
+    @DeleteMapping("/bulk-delete")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
+    public ResponseEntity<?> bulkDeleteLeads(
+            @RequestBody Map<String, List<Long>> request) {
 
-@PutMapping("/bulk-assign")
-@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
-public ResponseEntity<?> bulkAssignLeads(
-     @RequestBody Map<String, Object> request) {
+        if (request == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Request body is required"
+            );
+        }
 
- Object idsObject = request.get("leadIds");
- Object assignedObject = request.get("assignedToId");
+        List<Long> leadIds = request.get("leadIds");
 
- if (!(idsObject instanceof List<?>) || assignedObject == null) {
-     throw new ResponseStatusException(
-             HttpStatus.BAD_REQUEST,
-             "Lead IDs and assigned user ID are required"
-     );
- }
+        if (leadIds == null || leadIds.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Select at least one lead"
+            );
+        }
 
- List<Long> leadIds = ((List<?>) idsObject).stream()
-         .map(id -> Long.valueOf(id.toString()))
-         .distinct()
-         .toList();
+        List<Long> uniqueIds = leadIds.stream()
+                .distinct()
+                .toList();
 
- Long assignedToId = Long.valueOf(assignedObject.toString());
+        for (Long leadId : uniqueIds) {
 
- if (leadIds.isEmpty()) {
-     throw new ResponseStatusException(
-             HttpStatus.BAD_REQUEST,
-             "Select at least one lead"
-     );
- }
+            if (leadId == null || leadId <= 0) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid lead ID"
+                );
+            }
 
- for (Long leadId : leadIds) {
-     leadService.assignLead(leadId, assignedToId);
- }
+            leadService.deleteLead(leadId);
+        }
 
- Map<String, Object> response = new LinkedHashMap<>();
- response.put("message", "Leads assigned successfully");
- response.put("assignedCount", leadIds.size());
+        Map<String, Object> response = new LinkedHashMap<>();
+        response.put("message", "Selected leads deleted successfully");
+        response.put("deletedCount", uniqueIds.size());
 
- return ResponseEntity.ok(response);
-}
-
-
-//=========================================
-//BULK DELETE LEADS
-//ADMIN ONLY
-//=========================================
-
-@DeleteMapping("/bulk-delete")
-@PreAuthorize("hasRole('ADMIN')")
-@Transactional
-public ResponseEntity<?> bulkDeleteLeads(
-     @RequestBody Map<String, List<Long>> request) {
-
- List<Long> leadIds = request.get("leadIds");
-
- if (leadIds == null || leadIds.isEmpty()) {
-     throw new ResponseStatusException(
-             HttpStatus.BAD_REQUEST,
-             "Select at least one lead"
-     );
- }
-
- List<Long> uniqueIds = leadIds.stream()
-         .distinct()
-         .toList();
-
- for (Long leadId : uniqueIds) {
-     leadService.deleteLead(leadId);
- }
-
- Map<String, Object> response = new LinkedHashMap<>();
- response.put("message", "Selected leads deleted successfully");
- response.put("deletedCount", uniqueIds.size());
-
- return ResponseEntity.ok(response);
-}
-
-
+        return ResponseEntity.ok(response);
+    }
 }

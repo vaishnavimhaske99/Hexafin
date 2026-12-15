@@ -14,6 +14,7 @@ public interface ScheduledCallRepository
     List<ScheduledCall> findByLead_IdOrderByScheduledAtDesc(
             Long leadId
     );
+    long deleteByLead_Id(Long leadId);
 
     // एका user ने schedule केलेले calls
     List<ScheduledCall> findByScheduledBy_IdOrderByScheduledAtDesc(

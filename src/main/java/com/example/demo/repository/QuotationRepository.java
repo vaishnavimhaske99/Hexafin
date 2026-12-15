@@ -15,7 +15,7 @@ public interface QuotationRepository extends JpaRepository<Quotation, Long> {
     // New Customer quotation method
     List<Quotation> findByCustomerId(Long customerId);
     
-
+    long deleteByLead_Id(Long leadId);
     // Existing quotation number lookup
     Optional<Quotation> findByQuotationNumber(String quotationNumber);
 }

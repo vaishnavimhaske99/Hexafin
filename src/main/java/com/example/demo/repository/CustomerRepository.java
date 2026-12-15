@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.example.demo.entity.Customer;
-
+import org.springframework.data.jpa.repository.Modifying;
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
 
@@ -21,5 +21,9 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     List<Customer> findByBirthday(@Param("month") int month, @Param("day") int day);
     Optional<Customer> findBySourceLeadId(Long leadId);
 
+    @Modifying
+    @Query("UPDATE Customer c SET c.sourceLead = NULL WHERE c.sourceLead.id = :leadId")
+    int unlinkSourceLead(@Param("leadId") Long leadId);
+    
     boolean existsBySourceLeadId(Long leadId);
 }

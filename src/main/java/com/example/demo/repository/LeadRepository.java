@@ -3,7 +3,8 @@ package com.example.demo.repository;
 
 import java.util.Collection;
 import java.util.List;
-
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -328,5 +329,11 @@ Page<Lead> searchBatchLeads(
 	List<Lead> findAllByIdInWithAssignedUser(
 	        @Param("ids") Collection<Long> ids
 	);
+
+@Modifying
+@Transactional
+@Query(value = "DELETE FROM lead_products WHERE lead_id = :leadId",
+       nativeQuery = true)
+int deleteLeadProducts(@Param("leadId") Long leadId);
 
 }

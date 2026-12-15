@@ -10,4 +10,5 @@ public interface LeadCommercialRepository
         extends JpaRepository<LeadCommercial, Long> {
 
     Optional<LeadCommercial> findByLeadId(Long leadId);
+    long deleteByLeadId(Long leadId);
 }

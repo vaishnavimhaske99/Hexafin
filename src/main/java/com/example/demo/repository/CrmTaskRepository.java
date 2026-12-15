@@ -16,5 +16,6 @@ public interface CrmTaskRepository extends JpaRepository<CrmTask, Long> {
     List<CrmTask> findByLead_IdOrderByDueDateAsc(Long leadId);
 
     List<CrmTask> findByStatusOrderByDueDateAsc(String status);
+    long deleteByLead_Id(Long leadId);
 
 }
