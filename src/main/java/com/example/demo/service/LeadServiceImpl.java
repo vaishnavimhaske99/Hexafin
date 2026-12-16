@@ -556,30 +556,59 @@ public class LeadServiceImpl implements LeadService {
     // CREATE LEAD
     // =========================================
 
-    @Override
-    @Transactional
-    public LeadResponseDTO createLead(LeadRequestDTO request) {
 
-        if (request == null) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Lead request is required"
-            );
-        }
+@Override
+@Transactional
+public LeadResponseDTO createLead(LeadRequestDTO request) {
 
-        Lead lead = LeadMapper.toEntity(request);
-
-        lead.setStatus(LeadStatus.NEW);
-
-        LocalDateTime now = LocalDateTime.now();
-
-        lead.setCreatedAt(now);
-        lead.setUpdatedAt(now);
-
-        Lead savedLead = leadRepository.save(lead);
-
-        return LeadMapper.toResponseDTO(savedLead);
+    if (request == null) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Lead request is required"
+        );
     }
+
+    User loggedInUser = getAuthenticatedUser();
+
+    if (loggedInUser.getRole() == null) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "User role is not configured"
+        );
+    }
+
+    UserRole role = loggedInUser.getRole();
+
+    if (role != UserRole.ADMIN
+            && role != UserRole.MANAGER
+            && role != UserRole.TEAM_LEAD
+            && role != UserRole.SALES) {
+
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You are not authorized to create enquiries"
+        );
+    }
+
+    Lead lead = LeadMapper.toEntity(request);
+
+    // Sales-created enquiry must belong to logged-in Sales user
+    if (role == UserRole.SALES) {
+        lead.setAssignedTo(loggedInUser);
+    }
+
+    lead.setStatus(LeadStatus.NEW);
+
+    LocalDateTime now = LocalDateTime.now();
+
+    lead.setCreatedAt(now);
+    lead.setUpdatedAt(now);
+
+    Lead savedLead = leadRepository.save(lead);
+
+    return LeadMapper.toResponseDTO(savedLead);
+}
+
 
     // =========================================
     // GET LEAD BY ID
