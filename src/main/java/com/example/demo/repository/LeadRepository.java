@@ -336,4 +336,29 @@ Page<Lead> searchBatchLeads(
        nativeQuery = true)
 int deleteLeadProducts(@Param("leadId") Long leadId);
 
+
+@Query(value = """
+SELECT id
+FROM leads
+WHERE import_batch_id = :batchId
+  AND id > :lastId
+ORDER BY id ASC
+LIMIT :batchSize
+""", nativeQuery = true)
+List<Long> findNextBatchLeadIds(
+    @Param("batchId") Long batchId,
+    @Param("lastId") Long lastId,
+    @Param("batchSize") int batchSize
+);
+
+@Query(value = """
+SELECT COUNT(*)
+FROM customers c
+INNER JOIN leads l ON l.id = c.source_lead_id
+WHERE l.import_batch_id = :batchId
+""", nativeQuery = true)
+long countConvertedCustomersInBatch(
+    @Param("batchId") Long batchId
+);
+
 }

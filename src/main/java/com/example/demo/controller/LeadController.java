@@ -44,6 +44,7 @@ import com.example.demo.entity.LoanProductType;
 import com.example.demo.entity.User;
 import com.example.demo.repository.LeadImportBatchRepository;
 import com.example.demo.repository.LeadRepository;
+import com.example.demo.service.LeadBatchDeleteChunkService;
 import com.example.demo.service.LeadService;
 
 @RestController
@@ -52,23 +53,26 @@ public class LeadController {
 
     private static final int DEFAULT_PAGE_SIZE = 25;
     private static final int MAX_PAGE_SIZE = 100;
-
+    private final LeadBatchDeleteChunkService batchDeleteChunkService;
     private final LeadService leadService;
     private final LeadRepository leadRepository;
     private final LeadImportBatchRepository batchRepository;
     private final ObjectMapper objectMapper;
 
-    public LeadController(
-            LeadService leadService,
-            LeadRepository leadRepository,
-            LeadImportBatchRepository batchRepository,
-            ObjectMapper objectMapper) {
 
-        this.leadService = leadService;
-        this.leadRepository = leadRepository;
-        this.batchRepository = batchRepository;
-        this.objectMapper = objectMapper;
-    }
+public LeadController(
+        LeadService leadService,
+        LeadRepository leadRepository,
+        LeadImportBatchRepository batchRepository,
+        ObjectMapper objectMapper,
+        LeadBatchDeleteChunkService batchDeleteChunkService) {
+
+    this.leadService = leadService;
+    this.leadRepository = leadRepository;
+    this.batchRepository = batchRepository;
+    this.objectMapper = objectMapper;
+    this.batchDeleteChunkService = batchDeleteChunkService;
+}
 
     // =========================================
     // PAGINATION VALIDATION
@@ -692,39 +696,77 @@ public class LeadController {
     // ADMIN ONLY
     // =========================================
 
-    @DeleteMapping("/import-batches/{batchId}")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Transactional
-    public ResponseEntity<?> deleteImportBatch(
-            @PathVariable Long batchId) {
 
-        LeadImportBatch batch = batchRepository.findById(batchId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Import batch not found"
-                ));
+@DeleteMapping("/import-batches/{batchId}")
+@PreAuthorize("hasRole('ADMIN')")
+public ResponseEntity<?> deleteImportBatch(
+        @PathVariable Long batchId) {
 
-        List<Lead> batchLeads =
-                leadRepository.findByImportBatch_Id(batchId);
+    LeadImportBatch batch = batchRepository.findById(batchId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Import batch not found"
+            ));
 
-        int deletedLeadCount = batchLeads.size();
+    // Pre-check: protect converted customers before deleting anything
+    long convertedCustomers =
+            leadRepository.countConvertedCustomersInBatch(batchId);
 
-        // Delete each lead through service:
-        // child records are deleted and converted customers are protected.
+    if (convertedCustomers > 0) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "This batch contains converted customers and cannot be deleted"
+        );
+    }
 
-        for (Lead lead : batchLeads) {
-            leadService.deleteLead(lead.getId());
+    final int CHUNK_SIZE = 100;
+
+    long lastId = 0L;
+    int deletedLeadCount = 0;
+
+    while (true) {
+
+        List<Long> leadIds =
+                leadRepository.findNextBatchLeadIds(
+                        batchId,
+                        lastId,
+                        CHUNK_SIZE
+                );
+
+        if (leadIds.isEmpty()) {
+            break;
         }
 
-        batchRepository.delete(batch);
+        int deleted = batchDeleteChunkService.deleteChunk(leadIds);
 
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("message", "Sheet and its leads deleted successfully");
-        response.put("batchId", batchId);
-        response.put("deletedLeads", deletedLeadCount);
+        deletedLeadCount += deleted;
 
-        return ResponseEntity.ok(response);
+        lastId = leadIds.get(leadIds.size() - 1);
     }
+
+    // Delete batch only after confirming no leads remain
+    long remainingLeads =
+            leadRepository.countByImportBatch_Id(batchId);
+
+    if (remainingLeads != 0) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Batch deletion incomplete. Remaining leads: "
+                        + remainingLeads
+        );
+    }
+
+    batchRepository.delete(batch);
+
+    Map<String, Object> response = new LinkedHashMap<>();
+
+    response.put("message", "Sheet and its leads deleted successfully");
+    response.put("batchId", batchId);
+    response.put("deletedLeads", deletedLeadCount);
+    response.put("remainingLeads", 0);
+
+    return ResponseEntity.ok(response);
+}
 
     // =========================================
     // BULK DELETE LEADS
