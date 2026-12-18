@@ -1190,70 +1190,73 @@ public class LeadServiceImpl implements LeadService {
     // ASSIGN LEAD
     // =========================================
 
-    @Override
-    @Transactional
-    public LeadResponseDTO assignLead(Long leadId, Long assignedToId) {
 
-        if (leadId == null || leadId <= 0
-                || assignedToId == null || assignedToId <= 0) {
+@Override
+@Transactional
+public LeadResponseDTO assignLead(Long leadId, Long assignedToId) {
 
+    if (leadId == null || leadId <= 0
+            || assignedToId == null || assignedToId <= 0) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Valid Lead ID and Assigned User ID are required"
+        );
+    }
+
+    User loggedInUser = getAuthenticatedUser();
+    UserRole role = loggedInUser.getRole();
+
+    if (role != UserRole.ADMIN
+            && role != UserRole.MANAGER
+            && role != UserRole.TEAM_LEAD) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You are not allowed to assign leads"
+        );
+    }
+
+    Lead lead = leadRepository.findById(leadId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Lead not found"
+            ));
+
+    User assignedUser = userRepository.findById(assignedToId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Assigned user not found"
+            ));
+
+    // ADMIN can assign to ANY user
+    if (role == UserRole.ADMIN) {
+        // No role or hierarchy restriction for ADMIN
+    } else {
+
+        if (role == UserRole.TEAM_LEAD
+                && assignedUser.getRole() != UserRole.SALES) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Valid Lead ID and Assigned User ID are required"
+                    "Team Leader can assign leads only to SALES users"
             );
         }
 
-        User loggedInUser = getAuthenticatedUser();
-
-        UserRole role = loggedInUser.getRole();
-
-        if (role != UserRole.ADMIN
-                && role != UserRole.MANAGER
-                && role != UserRole.TEAM_LEAD) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "You are not allowed to assign leads"
-            );
-        }
-
-        Lead lead = leadRepository.findById(leadId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Lead not found"
-                ));
-
-        User assignedUser = userRepository.findById(assignedToId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Assigned user not found"
-                ));
-
-        if (assignedUser.getRole() != UserRole.SALES) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Lead can only be assigned to a SALES user"
-            );
-        }
-
-        if (role != UserRole.ADMIN
-                && !isUnderUserHierarchy(
-                        assignedUser,
-                        loggedInUser.getId())) {
-
+        if (!isUnderUserHierarchy(
+                assignedUser,
+                loggedInUser.getId())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You can assign leads only to your team members"
             );
         }
-
-        lead.setAssignedTo(assignedUser);
-        lead.setUpdatedAt(LocalDateTime.now());
-
-        Lead savedLead = leadRepository.save(lead);
-
-        return LeadMapper.toResponseDTO(savedLead);
     }
+
+    lead.setAssignedTo(assignedUser);
+    lead.setUpdatedAt(LocalDateTime.now());
+
+    Lead savedLead = leadRepository.save(lead);
+
+    return LeadMapper.toResponseDTO(savedLead);
+}
 
     // =========================================
     // COUNT RAW ENQUIRIES
