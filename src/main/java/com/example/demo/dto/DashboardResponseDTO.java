@@ -1,3 +1,4 @@
+
 package com.example.demo.dto;
 
 import java.util.List;
@@ -16,7 +17,7 @@ public class DashboardResponseDTO {
     private long unassignedLeads;
     private long totalSalesUsers;
 
-    private List<SalesUserLeadCountDTO> salesUsers;
+    private List<SalesUserLeadCountDTO> allUsers;
 
     public DashboardResponseDTO() {
     }
@@ -33,7 +34,7 @@ public class DashboardResponseDTO {
             long assignedLeads,
             long unassignedLeads,
             long totalSalesUsers,
-            List<SalesUserLeadCountDTO> salesUsers) {
+            List<SalesUserLeadCountDTO> allUsers) {
 
         this.totalLeads = totalLeads;
         this.newLeads = newLeads;
@@ -46,7 +47,7 @@ public class DashboardResponseDTO {
         this.assignedLeads = assignedLeads;
         this.unassignedLeads = unassignedLeads;
         this.totalSalesUsers = totalSalesUsers;
-        this.salesUsers = salesUsers;
+        this.allUsers = allUsers;
     }
 
     public long getTotalLeads() {
@@ -137,11 +138,11 @@ public class DashboardResponseDTO {
         this.totalSalesUsers = totalSalesUsers;
     }
 
-    public List<SalesUserLeadCountDTO> getSalesUsers() {
-        return salesUsers;
+    public List<SalesUserLeadCountDTO> getAllUsers() {
+        return allUsers;
     }
 
-    public void setSalesUsers(List<SalesUserLeadCountDTO> salesUsers) {
-        this.salesUsers = salesUsers;
+    public void setAllUsers(List<SalesUserLeadCountDTO> allUsers) {
+        this.allUsers = allUsers;
     }
 }
