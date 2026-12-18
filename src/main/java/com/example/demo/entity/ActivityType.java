@@ -7,5 +7,7 @@ public enum ActivityType {
     EMAIL,
     TEXT,
     MEETING,
-    OTHER
+    OTHER,
+    LOGIN,
+    LOGOUT
 }

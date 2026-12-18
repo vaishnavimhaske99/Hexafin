@@ -3,6 +3,8 @@ package com.example.demo.repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
@@ -58,7 +60,10 @@ public interface LeadRepository extends JpaRepository<Lead, Long> {
             Collection<Long> userIds
     );
 
-
+    Page<Lead> findByAssignedTo_IdInOrAssignedToIsNull(
+            Set<Long> userIds,
+            Pageable pageable
+    );
     // =========================================
     // ASSIGNED / UNASSIGNED PAGINATION
     // =========================================

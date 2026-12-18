@@ -269,7 +269,7 @@ public LeadController(
     // =========================================
 
     @GetMapping("/my-leads")
-    @PreAuthorize("hasRole('SALES')")
+    @PreAuthorize("hasAnyRole('SALES', 'TEAM_LEAD')")
     public Page<LeadResponseDTO> getMyLeads(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
@@ -281,7 +281,6 @@ public LeadController(
                 createPageable(page, size)
         );
     }
-
     // =========================================
     // GET LEADS ASSIGNED TO SELECTED USER
     // =========================================

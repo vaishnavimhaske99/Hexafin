@@ -33,10 +33,6 @@ import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.Lead;
 import com.example.demo.entity.LeadImportStatus;
 import com.example.demo.entity.LeadStatus;
-import com.example.demo.entity.NotificationCategory;
-import com.example.demo.entity.NotificationPriority;
-import com.example.demo.entity.NotificationRequestDTO;
-import com.example.demo.entity.NotificationType;
 import com.example.demo.entity.User;
 import com.example.demo.entity.UserRole;
 import com.example.demo.mapper.LeadMapper;
@@ -128,6 +124,7 @@ public class LeadServiceImpl implements LeadService {
 
     // =========================================
     // GET VISIBLE USER IDS
+    // Logged-in user + all hierarchy descendants
     // =========================================
 
     private Set<Long> getVisibleUserIds(User loggedInUser) {
@@ -224,8 +221,6 @@ public class LeadServiceImpl implements LeadService {
                 );
         }
     }
-
-    // Compatibility method for existing controller
 
     @Override
     @Transactional(readOnly = true)
@@ -324,7 +319,6 @@ public class LeadServiceImpl implements LeadService {
                 includeAll = true;
                 includeUnassigned = true;
                 visibleUserIds = Collections.singletonList(-1L);
-
                 break;
 
             case MANAGER:
@@ -339,7 +333,6 @@ public class LeadServiceImpl implements LeadService {
 
                 visibleUserIds = new ArrayList<>(teamUserIds);
                 includeUnassigned = true;
-
                 break;
 
             case SALES:
@@ -353,7 +346,6 @@ public class LeadServiceImpl implements LeadService {
                 }
 
                 includeUnassigned = false;
-
                 break;
 
             default:
@@ -483,6 +475,7 @@ public class LeadServiceImpl implements LeadService {
 
     // =========================================
     // GET TEAM LEADS
+    // OWN + TEAM MEMBERS + UNASSIGNED
     // =========================================
 
     @Override
@@ -502,45 +495,29 @@ public class LeadServiceImpl implements LeadService {
             );
         }
 
-        Long actualSupervisorId =
-                supervisorId != null
-                        ? supervisorId
-                        : loggedInUser.getId();
+        // Caller cannot request another supervisor's team
+        if (supervisorId != null
+                && !supervisorId.equals(loggedInUser.getId())) {
 
-        Set<Long> teamIds = new HashSet<>();
-        teamIds.add(actualSupervisorId);
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only view your own team's leads"
+            );
+        }
 
-        List<User> allUsers = userRepository.findAll();
-
-        boolean changed;
-
-        do {
-            changed = false;
-
-            for (User candidate : allUsers) {
-
-                if (candidate.getReportsTo() != null
-                        && teamIds.contains(
-                                candidate.getReportsTo().getId())) {
-
-                    if (teamIds.add(candidate.getId())) {
-                        changed = true;
-                    }
-                }
-            }
-
-        } while (changed);
+        Set<Long> teamIds = getVisibleUserIds(loggedInUser);
 
         if (teamIds.isEmpty()) {
             return Page.empty(pageable);
         }
 
-        return toDTOPage(
-                leadRepository.findByAssignedTo_IdIn(
+        Page<Lead> leads =
+                leadRepository.findByAssignedTo_IdInOrAssignedToIsNull(
                         teamIds,
                         pageable
-                )
-        );
+                );
+
+        return toDTOPage(leads);
     }
 
     @Override
@@ -556,59 +533,56 @@ public class LeadServiceImpl implements LeadService {
     // CREATE LEAD
     // =========================================
 
+    @Override
+    @Transactional
+    public LeadResponseDTO createLead(LeadRequestDTO request) {
 
-@Override
-@Transactional
-public LeadResponseDTO createLead(LeadRequestDTO request) {
+        if (request == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Lead request is required"
+            );
+        }
 
-    if (request == null) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Lead request is required"
-        );
+        User loggedInUser = getAuthenticatedUser();
+
+        if (loggedInUser.getRole() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "User role is not configured"
+            );
+        }
+
+        UserRole role = loggedInUser.getRole();
+
+        if (role != UserRole.ADMIN
+                && role != UserRole.MANAGER
+                && role != UserRole.TEAM_LEAD
+                && role != UserRole.SALES) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not authorized to create enquiries"
+            );
+        }
+
+        Lead lead = LeadMapper.toEntity(request);
+
+        if (role == UserRole.SALES) {
+            lead.setAssignedTo(loggedInUser);
+        }
+
+        lead.setStatus(LeadStatus.NEW);
+
+        LocalDateTime now = LocalDateTime.now();
+
+        lead.setCreatedAt(now);
+        lead.setUpdatedAt(now);
+
+        Lead savedLead = leadRepository.save(lead);
+
+        return LeadMapper.toResponseDTO(savedLead);
     }
-
-    User loggedInUser = getAuthenticatedUser();
-
-    if (loggedInUser.getRole() == null) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "User role is not configured"
-        );
-    }
-
-    UserRole role = loggedInUser.getRole();
-
-    if (role != UserRole.ADMIN
-            && role != UserRole.MANAGER
-            && role != UserRole.TEAM_LEAD
-            && role != UserRole.SALES) {
-
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "You are not authorized to create enquiries"
-        );
-    }
-
-    Lead lead = LeadMapper.toEntity(request);
-
-    // Sales-created enquiry must belong to logged-in Sales user
-    if (role == UserRole.SALES) {
-        lead.setAssignedTo(loggedInUser);
-    }
-
-    lead.setStatus(LeadStatus.NEW);
-
-    LocalDateTime now = LocalDateTime.now();
-
-    lead.setCreatedAt(now);
-    lead.setUpdatedAt(now);
-
-    Lead savedLead = leadRepository.save(lead);
-
-    return LeadMapper.toResponseDTO(savedLead);
-}
-
 
     // =========================================
     // GET LEAD BY ID
@@ -637,11 +611,18 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
 
             Set<Long> visibleUserIds = getVisibleUserIds(user);
 
-            if (visibleUserIds.isEmpty()
-                    || !leadRepository.existsByIdAndAssignedTo_IdIn(
-                            id,
-                            visibleUserIds)) {
+            boolean assignedToVisibleUser =
+                    lead.getAssignedTo() != null
+                    && visibleUserIds.contains(
+                            lead.getAssignedTo().getId()
+                    );
 
+            boolean canViewUnassigned =
+                    lead.getAssignedTo() == null
+                    && (user.getRole() == UserRole.MANAGER
+                        || user.getRole() == UserRole.TEAM_LEAD);
+
+            if (!assignedToVisibleUser && !canViewUnassigned) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "You are not authorized to view this lead"
@@ -688,11 +669,18 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
 
             Set<Long> visibleUserIds = getVisibleUserIds(user);
 
-            if (visibleUserIds.isEmpty()
-                    || !leadRepository.existsByIdAndAssignedTo_IdIn(
-                            id,
-                            visibleUserIds)) {
+            boolean assignedToVisibleUser =
+                    lead.getAssignedTo() != null
+                    && visibleUserIds.contains(
+                            lead.getAssignedTo().getId()
+                    );
 
+            boolean canUpdateUnassigned =
+                    lead.getAssignedTo() == null
+                    && (user.getRole() == UserRole.MANAGER
+                        || user.getRole() == UserRole.TEAM_LEAD);
+
+            if (!assignedToVisibleUser && !canUpdateUnassigned) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
                         "You are not authorized to update this lead"
@@ -755,8 +743,6 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
                         "Enquiry not found: " + id
                 ));
 
-        // Converted Customer enquiries cannot be deleted
-
         Number customerCount = (Number) entityManager
                 .createNativeQuery(
                         "SELECT COUNT(*) FROM customers WHERE source_lead_id = :id"
@@ -783,9 +769,14 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
         boolean isUnassigned =
                 lead.getAssignedTo() == null;
 
+        boolean canDeleteUnassigned =
+                isUnassigned
+                && (loggedInUser.getRole() == UserRole.MANAGER
+                    || loggedInUser.getRole() == UserRole.TEAM_LEAD);
+
         if (!isAdmin
                 && !isAssignedToLoggedInUser
-                && !isUnassigned) {
+                && !canDeleteUnassigned) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -875,6 +866,7 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
 
     // =========================================
     // GET MY LEADS
+    // ONLY LOGGED-IN USER'S ASSIGNED LEADS
     // =========================================
 
     @Override
@@ -885,10 +877,12 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
 
         User user = getAuthenticatedUser();
 
-        if (user.getRole() != UserRole.SALES) {
+        if (user.getRole() != UserRole.SALES
+                && user.getRole() != UserRole.TEAM_LEAD) {
+
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Only SALES users can access their assigned leads"
+                    "Only SALES and TEAM_LEAD users can access their assigned leads"
             );
         }
 
@@ -1015,7 +1009,6 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
                 includeAll = true;
                 includeUnassigned = true;
                 visibleUserIds = Collections.singletonList(-1L);
-
                 break;
 
             case MANAGER:
@@ -1030,7 +1023,6 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
 
                 visibleUserIds = new ArrayList<>(teamUserIds);
                 includeUnassigned = true;
-
                 break;
 
             case SALES:
@@ -1044,7 +1036,6 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
                 }
 
                 includeUnassigned = false;
-
                 break;
 
             default:
@@ -1194,6 +1185,7 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
                 defaultPageable()
         ).getContent();
     }
+
     // =========================================
     // ASSIGN LEAD
     // =========================================
@@ -1202,8 +1194,8 @@ public LeadResponseDTO createLead(LeadRequestDTO request) {
     @Transactional
     public LeadResponseDTO assignLead(Long leadId, Long assignedToId) {
 
-        if (leadId == null || leadId <= 0 ||
-                assignedToId == null || assignedToId <= 0) {
+        if (leadId == null || leadId <= 0
+                || assignedToId == null || assignedToId <= 0) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
