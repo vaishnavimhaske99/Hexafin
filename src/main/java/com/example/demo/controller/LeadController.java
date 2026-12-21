@@ -224,19 +224,16 @@ public LeadController(
     // =========================================
     // GET LEAD BY ID
     // =========================================
-
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
     public LeadResponseDTO getLeadById(@PathVariable Long id) {
-
         return leadService.getLeadById(id);
     }
 
     // =========================================
     // UPDATE LEAD
     // =========================================
-
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
     public LeadResponseDTO updateLead(
             @PathVariable Long id,
@@ -251,7 +248,7 @@ public LeadController(
     // Actual permission checked in LeadServiceImpl
     // =========================================
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
     public ResponseEntity<?> deleteLead(@PathVariable Long id) {
 
