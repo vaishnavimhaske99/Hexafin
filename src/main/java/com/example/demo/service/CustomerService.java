@@ -21,4 +21,5 @@ public interface CustomerService {
     CustomerResponseDTO uploadDocument(Long id, String docType, MultipartFile file) throws IOException;
     Resource downloadDocument(Long id, String docType);
     CustomerResponseDTO deleteDocument(Long id, String docType);
+    
 }

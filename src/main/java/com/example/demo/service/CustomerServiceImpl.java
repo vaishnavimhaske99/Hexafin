@@ -91,10 +91,38 @@ public class CustomerServiceImpl implements CustomerService {
         customer.setPincode(request.getPincode());
 
         // Employment
+     // EMPLOYMENT & INCOME DETAILS
         customer.setEmploymentType(request.getEmploymentType());
+
+        // SALARIED
         customer.setCompanyName(request.getCompanyName());
         customer.setDesignation(request.getDesignation());
         customer.setExperienceYears(request.getExperienceYears());
+        customer.setDepartment(request.getDepartment());
+        customer.setJoiningDate(request.getJoiningDate());
+        customer.setEmploymentStatus(request.getEmploymentStatus());
+
+        // BUSINESS
+        customer.setBusinessName(request.getBusinessName());
+        customer.setBusinessType(request.getBusinessType());
+        customer.setBusinessConstitution(request.getBusinessConstitution());
+        customer.setNatureOfBusiness(request.getNatureOfBusiness());
+        customer.setGstNumber(request.getGstNumber());
+        customer.setBusinessVintageYears(request.getBusinessVintageYears());
+        customer.setAnnualTurnover(request.getAnnualTurnover());
+        customer.setMonthlyTurnover(request.getMonthlyTurnover());
+        customer.setNetProfit(request.getNetProfit());
+
+        // SELF EMPLOYED
+        customer.setProfession(request.getProfession());
+        customer.setFirmName(request.getFirmName());
+        customer.setProfessionalAddress(request.getProfessionalAddress());
+
+        // FREELANCER
+        customer.setFreelancePlatform(request.getFreelancePlatform());
+        customer.setClientDetails(request.getClientDetails());
+        customer.setFreelanceExperienceYears(request.getFreelanceExperienceYears());
+
         customer.setItrFiled(request.getItrFiled());
 
         // Loan
@@ -245,11 +273,38 @@ public class CustomerServiceImpl implements CustomerService {
         customer.setState(request.getState());
         customer.setCountry(request.getCountry());
         customer.setPincode(request.getPincode());
-
+     // EMPLOYMENT & INCOME DETAILS
         customer.setEmploymentType(request.getEmploymentType());
+
+        // SALARIED
         customer.setCompanyName(request.getCompanyName());
         customer.setDesignation(request.getDesignation());
         customer.setExperienceYears(request.getExperienceYears());
+        customer.setDepartment(request.getDepartment());
+        customer.setJoiningDate(request.getJoiningDate());
+        customer.setEmploymentStatus(request.getEmploymentStatus());
+
+        // BUSINESS
+        customer.setBusinessName(request.getBusinessName());
+        customer.setBusinessType(request.getBusinessType());
+        customer.setBusinessConstitution(request.getBusinessConstitution());
+        customer.setNatureOfBusiness(request.getNatureOfBusiness());
+        customer.setGstNumber(request.getGstNumber());
+        customer.setBusinessVintageYears(request.getBusinessVintageYears());
+        customer.setAnnualTurnover(request.getAnnualTurnover());
+        customer.setMonthlyTurnover(request.getMonthlyTurnover());
+        customer.setNetProfit(request.getNetProfit());
+
+        // SELF EMPLOYED
+        customer.setProfession(request.getProfession());
+        customer.setFirmName(request.getFirmName());
+        customer.setProfessionalAddress(request.getProfessionalAddress());
+
+        // FREELANCER
+        customer.setFreelancePlatform(request.getFreelancePlatform());
+        customer.setClientDetails(request.getClientDetails());
+        customer.setFreelanceExperienceYears(request.getFreelanceExperienceYears());
+
         customer.setItrFiled(request.getItrFiled());
 
         customer.setLoanType(request.getLoanType());
@@ -659,10 +714,38 @@ public class CustomerServiceImpl implements CustomerService {
         dto.setPincode(c.getPincode());
 
         // ── Employment ──
+     // ── EMPLOYMENT & INCOME ──
         dto.setEmploymentType(c.getEmploymentType());
+
+        // SALARIED
         dto.setCompanyName(c.getCompanyName());
         dto.setDesignation(c.getDesignation());
         dto.setExperienceYears(c.getExperienceYears());
+        dto.setDepartment(c.getDepartment());
+        dto.setJoiningDate(c.getJoiningDate());
+        dto.setEmploymentStatus(c.getEmploymentStatus());
+
+        // BUSINESS
+        dto.setBusinessName(c.getBusinessName());
+        dto.setBusinessType(c.getBusinessType());
+        dto.setBusinessConstitution(c.getBusinessConstitution());
+        dto.setNatureOfBusiness(c.getNatureOfBusiness());
+        dto.setGstNumber(c.getGstNumber());
+        dto.setBusinessVintageYears(c.getBusinessVintageYears());
+        dto.setAnnualTurnover(c.getAnnualTurnover());
+        dto.setMonthlyTurnover(c.getMonthlyTurnover());
+        dto.setNetProfit(c.getNetProfit());
+
+        // SELF EMPLOYED
+        dto.setProfession(c.getProfession());
+        dto.setFirmName(c.getFirmName());
+        dto.setProfessionalAddress(c.getProfessionalAddress());
+
+        // FREELANCER
+        dto.setFreelancePlatform(c.getFreelancePlatform());
+        dto.setClientDetails(c.getClientDetails());
+        dto.setFreelanceExperienceYears(c.getFreelanceExperienceYears());
+
         dto.setItrFiled(c.getItrFiled());
 
         // ── Loan ──

@@ -175,6 +175,71 @@ public class Customer {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+ // ==================== SALARIED DETAILS ====================
+
+    @Column(name = "department")
+    private String department;
+
+    @Column(name = "joining_date")
+    private LocalDate joiningDate;
+
+    @Column(name = "employment_status")
+    private String employmentStatus;
+
+
+    // ==================== BUSINESS DETAILS ====================
+
+    @Column(name = "business_name")
+    private String businessName;
+
+    @Column(name = "business_type")
+    private String businessType;
+
+    @Column(name = "business_constitution")
+    private String businessConstitution;
+
+    @Column(name = "nature_of_business")
+    private String natureOfBusiness;
+
+    @Column(name = "gst_number", length = 15)
+    private String gstNumber;
+
+    @Column(name = "business_vintage_years")
+    private Integer businessVintageYears;
+
+    @Column(name = "annual_turnover")
+    private Double annualTurnover;
+
+    @Column(name = "monthly_turnover")
+    private Double monthlyTurnover;
+
+    @Column(name = "net_profit")
+    private Double netProfit;
+
+
+    // ==================== SELF EMPLOYED DETAILS ====================
+
+    @Column(name = "profession")
+    private String profession;
+
+    @Column(name = "firm_name")
+    private String firmName;
+
+    @Column(name = "professional_address", columnDefinition = "TEXT")
+    private String professionalAddress;
+
+
+    // ==================== FREELANCER DETAILS ====================
+
+    @Column(name = "freelance_platform")
+    private String freelancePlatform;
+
+    @Column(name = "client_details", columnDefinition = "TEXT")
+    private String clientDetails;
+
+    @Column(name = "freelance_experience_years")
+    private Integer freelanceExperienceYears;
+    
     // ==================== CONSTRUCTOR ====================
     public Customer() {}
 
@@ -454,7 +519,68 @@ public class Customer {
 
     public User getCreatedBy() { return createdBy; }
     public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
+ // SALARIED
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
 
+    public LocalDate getJoiningDate() { return joiningDate; }
+    public void setJoiningDate(LocalDate joiningDate) { this.joiningDate = joiningDate; }
+
+    public String getEmploymentStatus() { return employmentStatus; }
+    public void setEmploymentStatus(String employmentStatus) { this.employmentStatus = employmentStatus; }
+
+
+    // BUSINESS
+    public String getBusinessName() { return businessName; }
+    public void setBusinessName(String businessName) { this.businessName = businessName; }
+
+    public String getBusinessType() { return businessType; }
+    public void setBusinessType(String businessType) { this.businessType = businessType; }
+
+    public String getBusinessConstitution() { return businessConstitution; }
+    public void setBusinessConstitution(String businessConstitution) { this.businessConstitution = businessConstitution; }
+
+    public String getNatureOfBusiness() { return natureOfBusiness; }
+    public void setNatureOfBusiness(String natureOfBusiness) { this.natureOfBusiness = natureOfBusiness; }
+
+    public String getGstNumber() { return gstNumber; }
+    public void setGstNumber(String gstNumber) { this.gstNumber = gstNumber; }
+
+    public Integer getBusinessVintageYears() { return businessVintageYears; }
+    public void setBusinessVintageYears(Integer businessVintageYears) { this.businessVintageYears = businessVintageYears; }
+
+    public Double getAnnualTurnover() { return annualTurnover; }
+    public void setAnnualTurnover(Double annualTurnover) { this.annualTurnover = annualTurnover; }
+
+    public Double getMonthlyTurnover() { return monthlyTurnover; }
+    public void setMonthlyTurnover(Double monthlyTurnover) { this.monthlyTurnover = monthlyTurnover; }
+
+    public Double getNetProfit() { return netProfit; }
+    public void setNetProfit(Double netProfit) { this.netProfit = netProfit; }
+
+
+    // SELF EMPLOYED
+    public String getProfession() { return profession; }
+    public void setProfession(String profession) { this.profession = profession; }
+
+    public String getFirmName() { return firmName; }
+    public void setFirmName(String firmName) { this.firmName = firmName; }
+
+    public String getProfessionalAddress() { return professionalAddress; }
+    public void setProfessionalAddress(String professionalAddress) { this.professionalAddress = professionalAddress; }
+
+
+    // FREELANCER
+    public String getFreelancePlatform() { return freelancePlatform; }
+    public void setFreelancePlatform(String freelancePlatform) { this.freelancePlatform = freelancePlatform; }
+
+    public String getClientDetails() { return clientDetails; }
+    public void setClientDetails(String clientDetails) { this.clientDetails = clientDetails; }
+
+    public Integer getFreelanceExperienceYears() { return freelanceExperienceYears; }
+    public void setFreelanceExperienceYears(Integer freelanceExperienceYears) {
+        this.freelanceExperienceYears = freelanceExperienceYears;
+    }
     // --- Timestamps (existing) ---
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

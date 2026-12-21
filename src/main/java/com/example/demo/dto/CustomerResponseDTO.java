@@ -32,10 +32,38 @@ public class CustomerResponseDTO {
     private String pincode;
 
     // ════════════════ Employment (NEW) ════════════════
+ // ════════════════ EMPLOYMENT & INCOME ════════════════
     private String employmentType;
+
+    // SALARIED
     private String companyName;
     private String designation;
     private Integer experienceYears;
+    private String department;
+    private LocalDate joiningDate;
+    private String employmentStatus;
+
+    // BUSINESS
+    private String businessName;
+    private String businessType;
+    private String businessConstitution;
+    private String natureOfBusiness;
+    private String gstNumber;
+    private Integer businessVintageYears;
+    private Double annualTurnover;
+    private Double monthlyTurnover;
+    private Double netProfit;
+
+    // SELF EMPLOYED
+    private String profession;
+    private String firmName;
+    private String professionalAddress;
+
+    // FREELANCER
+    private String freelancePlatform;
+    private String clientDetails;
+    private Integer freelanceExperienceYears;
+
     private Boolean itrFiled;
 
     // ════════════════ Loan (EXISTING) ════════════════
@@ -214,6 +242,7 @@ public class CustomerResponseDTO {
     public void setPincode(String pincode) { this.pincode = pincode; }
 
     // --- Employment (new) ---
+ // --- Employment ---
     public String getEmploymentType() { return employmentType; }
     public void setEmploymentType(String employmentType) { this.employmentType = employmentType; }
 
@@ -225,6 +254,63 @@ public class CustomerResponseDTO {
 
     public Integer getExperienceYears() { return experienceYears; }
     public void setExperienceYears(Integer experienceYears) { this.experienceYears = experienceYears; }
+
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
+
+    public LocalDate getJoiningDate() { return joiningDate; }
+    public void setJoiningDate(LocalDate joiningDate) { this.joiningDate = joiningDate; }
+
+    public String getEmploymentStatus() { return employmentStatus; }
+    public void setEmploymentStatus(String employmentStatus) { this.employmentStatus = employmentStatus; }
+
+    // BUSINESS
+    public String getBusinessName() { return businessName; }
+    public void setBusinessName(String businessName) { this.businessName = businessName; }
+
+    public String getBusinessType() { return businessType; }
+    public void setBusinessType(String businessType) { this.businessType = businessType; }
+
+    public String getBusinessConstitution() { return businessConstitution; }
+    public void setBusinessConstitution(String businessConstitution) { this.businessConstitution = businessConstitution; }
+
+    public String getNatureOfBusiness() { return natureOfBusiness; }
+    public void setNatureOfBusiness(String natureOfBusiness) { this.natureOfBusiness = natureOfBusiness; }
+
+    public String getGstNumber() { return gstNumber; }
+    public void setGstNumber(String gstNumber) { this.gstNumber = gstNumber; }
+
+    public Integer getBusinessVintageYears() { return businessVintageYears; }
+    public void setBusinessVintageYears(Integer businessVintageYears) { this.businessVintageYears = businessVintageYears; }
+
+    public Double getAnnualTurnover() { return annualTurnover; }
+    public void setAnnualTurnover(Double annualTurnover) { this.annualTurnover = annualTurnover; }
+
+    public Double getMonthlyTurnover() { return monthlyTurnover; }
+    public void setMonthlyTurnover(Double monthlyTurnover) { this.monthlyTurnover = monthlyTurnover; }
+
+    public Double getNetProfit() { return netProfit; }
+    public void setNetProfit(Double netProfit) { this.netProfit = netProfit; }
+
+    // SELF EMPLOYED
+    public String getProfession() { return profession; }
+    public void setProfession(String profession) { this.profession = profession; }
+
+    public String getFirmName() { return firmName; }
+    public void setFirmName(String firmName) { this.firmName = firmName; }
+
+    public String getProfessionalAddress() { return professionalAddress; }
+    public void setProfessionalAddress(String professionalAddress) { this.professionalAddress = professionalAddress; }
+
+    // FREELANCER
+    public String getFreelancePlatform() { return freelancePlatform; }
+    public void setFreelancePlatform(String freelancePlatform) { this.freelancePlatform = freelancePlatform; }
+
+    public String getClientDetails() { return clientDetails; }
+    public void setClientDetails(String clientDetails) { this.clientDetails = clientDetails; }
+
+    public Integer getFreelanceExperienceYears() { return freelanceExperienceYears; }
+    public void setFreelanceExperienceYears(Integer freelanceExperienceYears) { this.freelanceExperienceYears = freelanceExperienceYears; }
 
     public Boolean getItrFiled() { return itrFiled; }
     public void setItrFiled(Boolean itrFiled) { this.itrFiled = itrFiled; }
