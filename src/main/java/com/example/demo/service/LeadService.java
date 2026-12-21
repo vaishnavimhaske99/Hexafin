@@ -77,8 +77,7 @@ public interface LeadService {
     // =========================================
 
     LeadResponseDTO assignLead(Long leadId, Long assignedToId);
-
-
+       LeadResponseDTO unassignLead(Long leadId);
     // =========================================
     // MY LEADS
     // =========================================
@@ -122,7 +121,7 @@ public interface LeadService {
     List<LeadResponseDTO> getRawLeads();
 
     Page<LeadResponseDTO> getRawLeads(Pageable pageable);
-
+    
 
     // =========================================
     // RAW ENQUIRIES BY IMPORT STATUS

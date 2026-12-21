@@ -1258,6 +1258,66 @@ public LeadResponseDTO assignLead(Long leadId, Long assignedToId) {
     return LeadMapper.toResponseDTO(savedLead);
 }
 
+@Override
+@Transactional
+public LeadResponseDTO unassignLead(Long leadId) {
+
+    if (leadId == null || leadId <= 0) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Valid Lead ID is required"
+        );
+    }
+
+    User loggedInUser = getAuthenticatedUser();
+    UserRole role = loggedInUser.getRole();
+
+    // Only ADMIN, MANAGER and TEAM_LEAD
+    if (role != UserRole.ADMIN
+            && role != UserRole.MANAGER
+            && role != UserRole.TEAM_LEAD) {
+
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You are not allowed to unassign leads"
+        );
+    }
+
+    Lead lead = leadRepository.findById(leadId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Lead not found"
+            ));
+
+    if (lead.getAssignedTo() == null) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Lead is already unassigned"
+        );
+    }
+
+    // ADMIN can unassign any lead
+    if (role != UserRole.ADMIN) {
+
+        if (!isUnderUserHierarchy(
+                lead.getAssignedTo(),
+                loggedInUser.getId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can unassign leads only from your team members"
+            );
+        }
+    }
+
+    lead.setAssignedTo(null);
+    lead.setUpdatedAt(LocalDateTime.now());
+
+    Lead savedLead = leadRepository.save(lead);
+
+    return LeadMapper.toResponseDTO(savedLead);
+}
+
     // =========================================
     // COUNT RAW ENQUIRIES
     // =========================================

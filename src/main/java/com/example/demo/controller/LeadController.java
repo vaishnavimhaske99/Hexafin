@@ -343,6 +343,63 @@ public LeadController(
         );
     }
 
+ // =========================================
+ // UNASSIGN LEAD
+ // PUT /api/leads/{leadId}/unassign
+ // =========================================
+
+ @PutMapping("/{leadId}/unassign")
+ @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+ public ResponseEntity<?> unassignLead(
+         @PathVariable Long leadId) {
+
+     return ResponseEntity.ok(
+             leadService.unassignLead(leadId)
+     );
+ }
+ 
+//=========================================
+//BULK UNASSIGN LEADS
+//=========================================
+
+@PutMapping("/bulk-unassign")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
+@Transactional
+public ResponseEntity<?> bulkUnassignLeads(
+      @RequestBody Map<String, List<Long>> request) {
+
+  if (request == null || request.get("leadIds") == null
+          || request.get("leadIds").isEmpty()) {
+
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST,
+              "Select at least one lead"
+      );
+  }
+
+  List<Long> uniqueIds = request.get("leadIds")
+          .stream()
+          .distinct()
+          .toList();
+
+  for (Long leadId : uniqueIds) {
+
+      if (leadId == null || leadId <= 0) {
+          throw new ResponseStatusException(
+                  HttpStatus.BAD_REQUEST,
+                  "Invalid lead ID"
+          );
+      }
+
+      leadService.unassignLead(leadId);
+  }
+
+  Map<String, Object> response = new LinkedHashMap<>();
+  response.put("message", "Selected leads unassigned successfully");
+  response.put("unassignedCount", uniqueIds.size());
+
+  return ResponseEntity.ok(response);
+}
     // =========================================
     // ASSIGN LEAD - REQUEST BODY
     // PUT /api/leads/{leadId}/assign
