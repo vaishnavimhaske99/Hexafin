@@ -473,47 +473,57 @@ private Set<Long> getVisibleUserIds(User loggedInUser) {
  // ASSIGNED ENQUIRIES ONLY
  // =========================================
 
- @Override
- @Transactional(readOnly = true)
- public Page<LeadResponseDTO> getTeamLeads(
-         Long supervisorId,
-         Pageable pageable) {
+    @Override
+    @Transactional(readOnly = true)
+    public Page<LeadResponseDTO> getTeamLeads(
+            Long supervisorId,
+            Pageable pageable) {
 
-     User loggedInUser = getAuthenticatedUser();
+        User loggedInUser = getAuthenticatedUser();
 
-     if (loggedInUser.getRole() != UserRole.MANAGER
-             && loggedInUser.getRole() != UserRole.TEAM_LEAD) {
+        if (loggedInUser.getRole() != UserRole.MANAGER
+                && loggedInUser.getRole() != UserRole.TEAM_LEAD) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only MANAGER or TEAM_LEAD can view team leads"
+            );
+        }
 
-         throw new ResponseStatusException(
-                 HttpStatus.FORBIDDEN,
-                 "Only MANAGER or TEAM_LEAD can view team leads"
-         );
-     }
+        if (supervisorId != null
+                && !supervisorId.equals(loggedInUser.getId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only view your own team's enquiries"
+            );
+        }
 
-     if (supervisorId != null
-             && !supervisorId.equals(loggedInUser.getId())) {
+        Set<Long> teamIds = getVisibleUserIds(loggedInUser);
 
-         throw new ResponseStatusException(
-                 HttpStatus.FORBIDDEN,
-                 "You can only view your own team's enquiries"
-         );
-     }
+        System.out.println("========== TEAM LEADS DEBUG ==========");
+        System.out.println("Logged In User ID: " + loggedInUser.getId());
+        System.out.println("Logged In Role: " + loggedInUser.getRole());
+        System.out.println("Visible User IDs: " + teamIds);
 
- 
-     Set<Long> teamIds = getVisibleUserIds(loggedInUser);
+        if (teamIds.isEmpty()) {
+            System.out.println("No visible user IDs found");
+            return Page.empty(pageable);
+        }
 
-     if (teamIds.isEmpty()) {
-         return Page.empty(pageable);
-     }
+        long totalCount = leadRepository.countByAssignedTo_IdIn(teamIds);
 
- 
-     Page<Lead> leads = leadRepository.findByAssignedTo_IdIn(
-             teamIds,
-             pageable
-     );
+        System.out.println("Total Assigned Enquiries: " + totalCount);
 
-     return toDTOPage(leads);
- }
+        Page<Lead> leads = leadRepository.findByAssignedTo_IdIn(
+                teamIds,
+                pageable
+        );
+
+        System.out.println("Current Page Enquiries: " + leads.getNumberOfElements());
+        System.out.println("Total Pages: " + leads.getTotalPages());
+        System.out.println("======================================");
+
+        return toDTOPage(leads);
+    }
     @Override
     @Transactional(readOnly = true)
     public List<LeadResponseDTO> getTeamLeads(Long supervisorId) {

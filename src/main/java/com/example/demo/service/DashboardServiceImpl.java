@@ -1,6 +1,10 @@
 
 package com.example.demo.service;
 
+import java.util.HashSet;
+import java.util.Set;
+
+import com.example.demo.dto.TeamLeadDashboardSummaryDTO;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,6 +31,116 @@ public class DashboardServiceImpl implements DashboardService {
         this.leadRepository = leadRepository;
         this.userRepository = userRepository;
     }
+    
+    
+ // =====================================================
+ // TEAM LEAD DASHBOARD SUMMARY
+ // =====================================================
+
+ @Override
+ public TeamLeadDashboardSummaryDTO getTeamLeadDashboard(Long userId) {
+
+     User teamLeader = userRepository.findById(userId)
+             .orElseThrow(() -> new RuntimeException(
+                     "Team Leader not found"
+             ));
+
+     if (teamLeader.getRole() != UserRole.TEAM_LEAD) {
+         throw new RuntimeException(
+                 "Only TEAM_LEAD can access this dashboard"
+         );
+     }
+
+     // Own User ID
+     Set<Long> allVisibleIds = new HashSet<>();
+     allVisibleIds.add(userId);
+
+     // Direct SALES team IDs
+     Set<Long> salesTeamIds = new HashSet<>();
+
+     List<User> allUsers = userRepository.findAll();
+
+     for (User user : allUsers) {
+
+         if (user.getRole() == UserRole.SALES
+                 && user.getReportsTo() != null
+                 && userId.equals(user.getReportsTo().getId())) {
+
+             salesTeamIds.add(user.getId());
+             allVisibleIds.add(user.getId());
+         }
+     }
+
+     // Convert to List for repository queries
+     List<Long> visibleIds = new ArrayList<>(allVisibleIds);
+     List<Long> teamIds = new ArrayList<>(salesTeamIds);
+
+     // =================================================
+     // TOTAL COUNTS
+     // =================================================
+
+     long totalEnquiries =
+             leadRepository.countByAssignedTo_IdIn(visibleIds);
+
+     long myEnquiries =
+             leadRepository.countByAssignedTo_Id(userId);
+
+     long teamAssignedEnquiries = teamIds.isEmpty()
+             ? 0
+             : leadRepository.countByAssignedTo_IdIn(teamIds);
+
+     // =================================================
+     // STATUS COUNTS
+     // =================================================
+
+     long newEnquiries =
+             leadRepository.countByAssignedTo_IdInAndStatus(
+                     visibleIds, LeadStatus.NEW);
+
+     long contactedEnquiries =
+             leadRepository.countByAssignedTo_IdInAndStatus(
+                     visibleIds, LeadStatus.CONTACTED);
+
+     long qualifiedEnquiries =
+             leadRepository.countByAssignedTo_IdInAndStatus(
+                     visibleIds, LeadStatus.QUALIFIED);
+
+     long followUpEnquiries =
+             leadRepository.countByAssignedTo_IdInAndStatus(
+                     visibleIds, LeadStatus.FOLLOW_UP);
+
+     long proposalEnquiries =
+             leadRepository.countByAssignedTo_IdInAndStatus(
+                     visibleIds, LeadStatus.PROPOSAL);
+
+     long wonEnquiries =
+             leadRepository.countByAssignedTo_IdInAndStatus(
+                     visibleIds, LeadStatus.WON);
+
+     long lostEnquiries =
+             leadRepository.countByAssignedTo_IdInAndStatus(
+                     visibleIds, LeadStatus.LOST);
+
+     long activeEnquiries =
+             contactedEnquiries
+             + qualifiedEnquiries
+             + followUpEnquiries
+             + proposalEnquiries;
+
+     return new TeamLeadDashboardSummaryDTO(
+             totalEnquiries,
+             myEnquiries,
+             teamAssignedEnquiries,
+             newEnquiries,
+             contactedEnquiries,
+             qualifiedEnquiries,
+             followUpEnquiries,
+             proposalEnquiries,
+             activeEnquiries,
+             wonEnquiries,
+             lostEnquiries
+     );
+ }
 
     // =====================================================
     // ADMIN DASHBOARD
