@@ -127,53 +127,74 @@ public class LeadServiceImpl implements LeadService {
     // Logged-in user + all hierarchy descendants
     // =========================================
 
-    private Set<Long> getVisibleUserIds(User loggedInUser) {
 
-        Set<Long> visibleUserIds = new HashSet<>();
+private Set<Long> getVisibleUserIds(User loggedInUser) {
 
-        if (loggedInUser.getId() == null) {
-            return visibleUserIds;
-        }
+    Set<Long> visibleUserIds = new HashSet<>();
 
-        visibleUserIds.add(loggedInUser.getId());
+    if (loggedInUser == null || loggedInUser.getId() == null) {
+        return visibleUserIds;
+    }
 
-        if (loggedInUser.getRole() == UserRole.SALES) {
-            return visibleUserIds;
-        }
+    UserRole role = loggedInUser.getRole();
 
-        if (loggedInUser.getRole() != UserRole.ADMIN
-                && loggedInUser.getRole() != UserRole.MANAGER
-                && loggedInUser.getRole() != UserRole.TEAM_LEAD) {
+    visibleUserIds.add(loggedInUser.getId());
 
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "You are not authorized to view leads"
-            );
-        }
+    if (role == UserRole.SALES) {
+        return visibleUserIds;
+    }
 
-        List<User> allUsers = userRepository.findAll();
+    if (role != UserRole.ADMIN
+            && role != UserRole.MANAGER
+            && role != UserRole.TEAM_LEAD) {
 
-        boolean changed;
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You are not authorized to view leads"
+        );
+    }
 
-        do {
-            changed = false;
+    List<User> allUsers = userRepository.findAll();
 
-            for (User candidate : allUsers) {
+    // TEAM_LEAD: Only direct SALES members
+    if (role == UserRole.TEAM_LEAD) {
 
-                if (candidate.getReportsTo() != null
-                        && visibleUserIds.contains(
-                                candidate.getReportsTo().getId())) {
+        for (User candidate : allUsers) {
 
-                    if (visibleUserIds.add(candidate.getId())) {
-                        changed = true;
-                    }
-                }
+            if (candidate.getRole() == UserRole.SALES
+                    && candidate.getReportsTo() != null
+                    && loggedInUser.getId().equals(
+                            candidate.getReportsTo().getId())) {
+
+                visibleUserIds.add(candidate.getId());
             }
-
-        } while (changed);
+        }
 
         return visibleUserIds;
     }
+
+    // MANAGER / ADMIN: Include hierarchy descendants
+    boolean changed;
+
+    do {
+        changed = false;
+
+        for (User candidate : allUsers) {
+
+            if (candidate.getReportsTo() != null
+                    && visibleUserIds.contains(
+                            candidate.getReportsTo().getId())) {
+
+                if (visibleUserIds.add(candidate.getId())) {
+                    changed = true;
+                }
+            }
+        }
+
+    } while (changed);
+
+    return visibleUserIds;
+}
 
     // =========================================
     // GET ALL LEADS - PAGINATED
@@ -321,34 +342,7 @@ public class LeadServiceImpl implements LeadService {
                 visibleUserIds = Collections.singletonList(-1L);
                 break;
 
-            case MANAGER:
-            case TEAM_LEAD:
-
-                Set<Long> teamUserIds =
-                        getVisibleUserIds(loggedInUser);
-
-                if (teamUserIds.isEmpty()) {
-                    return Page.empty(pageable);
-                }
-
-                visibleUserIds = new ArrayList<>(teamUserIds);
-                includeUnassigned = true;
-                break;
-
-            case SALES:
-
-                visibleUserIds = new ArrayList<>(
-                        getVisibleUserIds(loggedInUser)
-                );
-
-                if (visibleUserIds.isEmpty()) {
-                    return Page.empty(pageable);
-                }
-
-                includeUnassigned = false;
-                break;
-
-            default:
+            case MANAGER:            default:
 
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
@@ -473,53 +467,53 @@ public class LeadServiceImpl implements LeadService {
         ).getContent();
     }
 
-    // =========================================
-    // GET TEAM LEADS
-    // OWN + TEAM MEMBERS + UNASSIGNED
-    // =========================================
+ // =========================================
+ // GET TEAM LEADS
+ // TEAM LEADER'S OWN + ALL SUBORDINATE SALES USERS
+ // ASSIGNED ENQUIRIES ONLY
+ // =========================================
 
-    @Override
-    @Transactional(readOnly = true)
-    public Page<LeadResponseDTO> getTeamLeads(
-            Long supervisorId,
-            Pageable pageable) {
+ @Override
+ @Transactional(readOnly = true)
+ public Page<LeadResponseDTO> getTeamLeads(
+         Long supervisorId,
+         Pageable pageable) {
 
-        User loggedInUser = getAuthenticatedUser();
+     User loggedInUser = getAuthenticatedUser();
 
-        if (loggedInUser.getRole() != UserRole.MANAGER
-                && loggedInUser.getRole() != UserRole.TEAM_LEAD) {
+     if (loggedInUser.getRole() != UserRole.MANAGER
+             && loggedInUser.getRole() != UserRole.TEAM_LEAD) {
 
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only MANAGER or TEAM_LEAD can view team leads"
-            );
-        }
+         throw new ResponseStatusException(
+                 HttpStatus.FORBIDDEN,
+                 "Only MANAGER or TEAM_LEAD can view team leads"
+         );
+     }
 
-        // Caller cannot request another supervisor's team
-        if (supervisorId != null
-                && !supervisorId.equals(loggedInUser.getId())) {
+     if (supervisorId != null
+             && !supervisorId.equals(loggedInUser.getId())) {
 
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "You can only view your own team's leads"
-            );
-        }
+         throw new ResponseStatusException(
+                 HttpStatus.FORBIDDEN,
+                 "You can only view your own team's enquiries"
+         );
+     }
 
-        Set<Long> teamIds = getVisibleUserIds(loggedInUser);
+ 
+     Set<Long> teamIds = getVisibleUserIds(loggedInUser);
 
-        if (teamIds.isEmpty()) {
-            return Page.empty(pageable);
-        }
+     if (teamIds.isEmpty()) {
+         return Page.empty(pageable);
+     }
 
-        Page<Lead> leads =
-                leadRepository.findByAssignedTo_IdInOrAssignedToIsNull(
-                        teamIds,
-                        pageable
-                );
+ 
+     Page<Lead> leads = leadRepository.findByAssignedTo_IdIn(
+             teamIds,
+             pageable
+     );
 
-        return toDTOPage(leads);
-    }
-
+     return toDTOPage(leads);
+ }
     @Override
     @Transactional(readOnly = true)
     public List<LeadResponseDTO> getTeamLeads(Long supervisorId) {

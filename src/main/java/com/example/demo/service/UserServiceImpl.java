@@ -272,22 +272,33 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public List<UserResponseDTO> findByReportsToId(Long reportsToId) {
 
-        if (reportsToId == null || reportsToId <= 0)
+        if (reportsToId == null || reportsToId <= 0) {
             throw new IllegalArgumentException(
                     "Reports-to ID must be a positive number.");
+        }
+
+        User loggedInUser = getAuthenticatedUser();
 
         User supervisor = userRepository.findById(reportsToId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Supervisor not found with id: " + reportsToId));
 
-        User loggedInUser = getAuthenticatedUser();
+        UserRole role = loggedInUser.getRole();
 
-        if (loggedInUser.getRole() == UserRole.TEAM_LEAD
+        if (role == UserRole.TEAM_LEAD
                 && !supervisor.getId().equals(loggedInUser.getId())) {
 
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You can only view your own team members");
+        }
+
+        if (role == UserRole.MANAGER
+                && !isUserInMyHierarchy(supervisor, loggedInUser)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only view users in your hierarchy");
         }
 
         List<User> members =
@@ -361,19 +372,46 @@ public class UserServiceImpl implements UserService {
     // =========================================
     // GET MANAGER TEAM
     // =========================================
-    @Override
-    @Transactional(readOnly = true)
-    public List<UserResponseDTO> getManagerTeam() {
+    
+ // =========================================
+ // GET TEAM MEMBERS BASED ON LOGGED-IN ROLE
+ // =========================================
+ @Override
+ @Transactional(readOnly = true)
+ public List<UserResponseDTO> getManagerTeam() {
 
-        User loggedInUser = getAuthenticatedUser();
+     User loggedInUser = getAuthenticatedUser();
+     UserRole role = loggedInUser.getRole();
 
-        return getUsersInHierarchy(loggedInUser)
-                .stream()
-                .filter(u -> !u.getId().equals(loggedInUser.getId()))
-                .map(this::toUserResponseDTO)
-                .toList();
-    }
+     List<User> teamMembers;
 
+     if (role == UserRole.ADMIN || role == UserRole.MANAGER) {
+
+         teamMembers = getUsersInHierarchy(loggedInUser)
+                 .stream()
+                 .filter(u -> !u.getId().equals(loggedInUser.getId()))
+                 .toList();
+
+     } else if (role == UserRole.TEAM_LEAD) {
+
+         teamMembers = userRepository
+                 .findByReportsTo_Id(loggedInUser.getId())
+                 .stream()
+                 .filter(u -> u.getRole() == UserRole.SALES)
+                 .toList();
+
+     } else {
+
+         throw new ResponseStatusException(
+                 HttpStatus.FORBIDDEN,
+                 "You are not allowed to view team members"
+         );
+     }
+
+     return teamMembers.stream()
+             .map(this::toUserResponseDTO)
+             .toList();
+ }
     // =========================================
     // EDIT USER DETAILS
     // =========================================
