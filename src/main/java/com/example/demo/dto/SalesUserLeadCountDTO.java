@@ -7,7 +7,12 @@ public class SalesUserLeadCountDTO {
     private String name;
     private String role;
     private String status;
+
+    // Total assigned enquiries
     private long leadCount;
+
+    // Only NEW status enquiries
+    private long newLeadCount;
 
     public SalesUserLeadCountDTO() {
     }
@@ -64,5 +69,13 @@ public class SalesUserLeadCountDTO {
 
     public void setLeadCount(long leadCount) {
         this.leadCount = leadCount;
+    }
+
+    public long getNewLeadCount() {
+        return newLeadCount;
+    }
+
+    public void setNewLeadCount(long newLeadCount) {
+        this.newLeadCount = newLeadCount;
     }
 }

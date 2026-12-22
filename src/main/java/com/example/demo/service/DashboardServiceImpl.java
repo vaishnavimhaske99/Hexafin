@@ -141,75 +141,80 @@ public class DashboardServiceImpl implements DashboardService {
              lostEnquiries
      );
  }
+ 
 
     // =====================================================
     // ADMIN DASHBOARD
     // =====================================================
 
-    @Override
-    public DashboardResponseDTO getAdminDashboard() {
 
-        long totalLeads = leadRepository.count();
+ @Override
+ public DashboardResponseDTO getAdminDashboard() {
 
-        long newLeads = leadRepository.countByStatus(LeadStatus.NEW);
-        long contactedLeads = leadRepository.countByStatus(LeadStatus.CONTACTED);
-        long qualifiedLeads = leadRepository.countByStatus(LeadStatus.QUALIFIED);
-        long followUpLeads = leadRepository.countByStatus(LeadStatus.FOLLOW_UP);
-        long proposalLeads = leadRepository.countByStatus(LeadStatus.PROPOSAL);
-        long wonLeads = leadRepository.countByStatus(LeadStatus.WON);
-        long lostLeads = leadRepository.countByStatus(LeadStatus.LOST);
+     long totalLeads = leadRepository.count();
 
-        long assignedLeads = leadRepository.countByAssignedToIsNotNull();
-        long unassignedLeads = leadRepository.countByAssignedToIsNull();
+     long newLeads = leadRepository.countByStatus(LeadStatus.NEW);
+     long contactedLeads = leadRepository.countByStatus(LeadStatus.CONTACTED);
+     long qualifiedLeads = leadRepository.countByStatus(LeadStatus.QUALIFIED);
+     long followUpLeads = leadRepository.countByStatus(LeadStatus.FOLLOW_UP);
+     long proposalLeads = leadRepository.countByStatus(LeadStatus.PROPOSAL);
+     long wonLeads = leadRepository.countByStatus(LeadStatus.WON);
+     long lostLeads = leadRepository.countByStatus(LeadStatus.LOST);
 
-        // =================================================
-        // GET ALL USERS - ALL ROLES
-        // =================================================
+     long assignedLeads = leadRepository.countByAssignedToIsNotNull();
+     long unassignedLeads = leadRepository.countByAssignedToIsNull();
 
-        List<User> allUsers = userRepository.findAll();
+     // ALL USERS
+     List<User> allUsers = userRepository.findAll();
 
-        List<SalesUserLeadCountDTO> userPerformance = new ArrayList<>();
+     List<SalesUserLeadCountDTO> userPerformance = new ArrayList<>();
 
-        for (User user : allUsers) {
+     for (User user : allUsers) {
 
-            long leadCount =
-                    leadRepository.countByAssignedTo_Id(user.getId());
+         long leadCount =
+                 leadRepository.countByAssignedTo_Id(user.getId());
 
-            String fullName =
-                    (user.getFirstName() + " " +
-                     (user.getLastName() != null ? user.getLastName() : "")).trim();
+         long newLeadCount =
+        	        leadRepository.countAssignedLeadsByStatus(
+        	                user.getId(),
+        	                LeadStatus.NEW
+        	        );
 
-            SalesUserLeadCountDTO dto =
-                    new SalesUserLeadCountDTO(
-                            user.getId(),
-                            fullName,
-                            user.getRole().name(),
-                            user.getStatus(),
-                            leadCount
-                    );
+         String fullName =
+                 (user.getFirstName() + " " +
+                 (user.getLastName() != null ? user.getLastName() : "")).trim();
 
-            userPerformance.add(dto);
-        }
+         SalesUserLeadCountDTO dto = new SalesUserLeadCountDTO(
+                 user.getId(),
+                 fullName,
+                 user.getRole().name(),
+                 user.getStatus(),
+                 leadCount
+         );
 
-        // Keep actual SALES user count
-        long totalSalesUsers = userRepository.countByRole(UserRole.SALES);
+         dto.setNewLeadCount(newLeadCount);
 
-        return new DashboardResponseDTO(
-                totalLeads,
-                newLeads,
-                contactedLeads,
-                qualifiedLeads,
-                followUpLeads,
-                proposalLeads,
-                wonLeads,
-                lostLeads,
-                assignedLeads,
-                unassignedLeads,
-                totalSalesUsers,
-                userPerformance
-        );
-    }
+         userPerformance.add(dto);
+     }
 
+     long totalSalesUsers = userRepository.countByRole(UserRole.SALES);
+
+     // RETURN DASHBOARD RESPONSE
+     return new DashboardResponseDTO(
+             totalLeads,
+             newLeads,
+             contactedLeads,
+             qualifiedLeads,
+             followUpLeads,
+             proposalLeads,
+             wonLeads,
+             lostLeads,
+             assignedLeads,
+             unassignedLeads,
+             totalSalesUsers,
+             userPerformance
+     );
+ }
     // =====================================================
     // SALES USER DASHBOARD
     // =====================================================

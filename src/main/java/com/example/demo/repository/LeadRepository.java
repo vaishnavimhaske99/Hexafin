@@ -365,5 +365,15 @@ WHERE l.import_batch_id = :batchId
 long countConvertedCustomersInBatch(
     @Param("batchId") Long batchId
 );
+@Query("""
+	    SELECT COUNT(l)
+	    FROM Lead l
+	    WHERE l.assignedTo.id = :userId
+	    AND l.status = :status
+	""")
+	long countAssignedLeadsByStatus(
+	        @Param("userId") Long userId,
+	        @Param("status") LeadStatus status
+	);
 
 }
