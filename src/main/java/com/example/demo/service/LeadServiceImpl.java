@@ -253,142 +253,194 @@ private Set<Long> getVisibleUserIds(User loggedInUser) {
     // FILTERED LEADS
     // =========================================
 
-    @Override
-    @Transactional(readOnly = true)
-    public Page<LeadResponseDTO> getFilteredLeads(
-            LeadFilterDTO filter,
-            Pageable pageable) {
 
-        User loggedInUser = getAuthenticatedUser();
+@Override
+@Transactional(readOnly = true)
+public Page<LeadResponseDTO> getFilteredLeads(
+        LeadFilterDTO filter,
+        Pageable pageable) {
 
-        if (loggedInUser.getRole() == null) {
+    User loggedInUser = getAuthenticatedUser();
+
+    if (loggedInUser.getRole() == null) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "User role is not configured"
+        );
+    }
+
+    if (filter == null) {
+        filter = new LeadFilterDTO();
+    }
+
+    Long idFrom = filter.getEnquiryIdFrom();
+    Long idTo = filter.getEnquiryIdTo();
+
+    if ((idFrom != null && idFrom <= 0)
+            || (idTo != null && idTo <= 0)
+            || (idFrom != null && idTo != null && idFrom > idTo)) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid enquiry ID range"
+        );
+    }
+
+    String assignmentStatus = filter.getAssignmentStatus();
+
+    if (assignmentStatus == null || assignmentStatus.isBlank()) {
+        assignmentStatus = "ALL";
+    } else {
+        assignmentStatus =
+                assignmentStatus.trim().toUpperCase(Locale.ROOT);
+    }
+
+    if (!assignmentStatus.equals("ALL")
+            && !assignmentStatus.equals("ASSIGNED")
+            && !assignmentStatus.equals("UNASSIGNED")) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid assignment status"
+        );
+    }
+
+    String search = filter.getSearch();
+
+    if (search != null) {
+        search = search.trim();
+        if (search.isEmpty()) {
+            search = null;
+        }
+    }
+
+    UserRole role = loggedInUser.getRole();
+
+    boolean includeAll = false;
+    boolean includeUnassigned = false;
+
+    List<Long> visibleUserIds;
+
+    switch (role) {
+
+        case ADMIN:
+            includeAll = true;
+            includeUnassigned = true;
+            visibleUserIds = Collections.singletonList(-1L);
+            break;
+
+        case MANAGER:
+            visibleUserIds = new ArrayList<>(
+                    getVisibleUserIds(loggedInUser)
+            );
+            includeUnassigned = true;
+            break;
+
+        case TEAM_LEAD:
+            visibleUserIds = new ArrayList<>(
+                    getVisibleUserIds(loggedInUser)
+            );
+            includeUnassigned = false;
+            break;
+
+        case SALES:
+            visibleUserIds = new ArrayList<>(
+                    getVisibleUserIds(loggedInUser)
+            );
+            includeUnassigned = false;
+            break;
+
+        default:
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "User role is not configured"
+                    "You are not authorized to view leads"
             );
-        }
-
-        if (filter == null) {
-            filter = new LeadFilterDTO();
-        }
-
-        Long idFrom = filter.getEnquiryIdFrom();
-        Long idTo = filter.getEnquiryIdTo();
-
-        if (idFrom != null && idFrom <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid starting enquiry ID"
-            );
-        }
-
-        if (idTo != null && idTo <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid ending enquiry ID"
-            );
-        }
-
-        if (idFrom != null && idTo != null && idFrom > idTo) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Starting enquiry ID cannot be greater than ending ID"
-            );
-        }
-
-        String assignmentStatus = filter.getAssignmentStatus();
-
-        if (assignmentStatus == null
-                || assignmentStatus.trim().isEmpty()) {
-            assignmentStatus = "ALL";
-        } else {
-            assignmentStatus =
-                    assignmentStatus.trim().toUpperCase(Locale.ROOT);
-        }
-
-        if (!assignmentStatus.equals("ALL")
-                && !assignmentStatus.equals("ASSIGNED")
-                && !assignmentStatus.equals("UNASSIGNED")) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Invalid assignment status"
-            );
-        }
-
-        String search = filter.getSearch();
-
-        if (search != null) {
-            search = search.trim();
-
-            if (search.isEmpty()) {
-                search = null;
-            }
-        }
-
-        UserRole role = loggedInUser.getRole();
-
-        boolean includeAll = false;
-        boolean includeUnassigned = false;
-
-        List<Long> visibleUserIds;
-
-        switch (role) {
-
-            case ADMIN:
-
-                includeAll = true;
-                includeUnassigned = true;
-                visibleUserIds = Collections.singletonList(-1L);
-                break;
-
-            case MANAGER:            default:
-
-                throw new ResponseStatusException(
-                        HttpStatus.FORBIDDEN,
-                        "You are not authorized to view leads"
-                );
-        }
-
-        Page<Lead> leads = leadRepository.findFilteredLeads(
-                idFrom,
-                idTo,
-                assignmentStatus,
-                filter.getAssignedToId(),
-                filter.getImportBatchId(),
-                filter.getStatus(),
-                filter.getProduct(),
-                search,
-                visibleUserIds,
-                includeAll,
-                includeUnassigned,
-                pageable
-        );
-
-        return toDTOPage(leads);
     }
+
+    // Prevent filtering by another team's user ID
+    Long assignedToId = filter.getAssignedToId();
+
+    if (assignedToId != null
+            && role != UserRole.ADMIN
+            && !visibleUserIds.contains(assignedToId)) {
+
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You cannot view leads assigned to this user"
+        );
+    }
+
+    Page<Lead> leads = leadRepository.findFilteredLeads(
+            idFrom,
+            idTo,
+            assignmentStatus,
+            assignedToId,
+            filter.getImportBatchId(),
+            filter.getStatus(),
+            filter.getProduct(),
+            search,
+            visibleUserIds,
+            includeAll,
+            includeUnassigned,
+            pageable
+    );
+
+    return toDTOPage(leads);
+}
 
     // =========================================
     // GET LEADS ASSIGNED TO A USER
     // =========================================
 
-    @Override
-    @Transactional(readOnly = true)
-    public Page<LeadResponseDTO> getLeadsByAssignedTo(
-            Long userId,
-            Pageable pageable) {
 
-        if (userId == null || userId <= 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Valid User ID is required"
-            );
-        }
+@Override
+@Transactional(readOnly = true)
+public Page<LeadResponseDTO> getLeadsByAssignedTo(
+        Long userId,
+        Pageable pageable) {
 
-        return toDTOPage(
-                leadRepository.findByAssignedTo_Id(userId, pageable)
+    if (userId == null || userId <= 0) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Valid User ID is required"
         );
     }
+
+    User loggedInUser = getAuthenticatedUser();
+
+    if (loggedInUser.getRole() == null) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "User role is not configured"
+        );
+    }
+
+    UserRole role = loggedInUser.getRole();
+
+    if (role != UserRole.ADMIN
+            && role != UserRole.MANAGER
+            && role != UserRole.TEAM_LEAD
+            && role != UserRole.SALES) {
+
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You are not authorized to view assigned leads"
+        );
+    }
+
+    Set<Long> visibleUserIds = getVisibleUserIds(loggedInUser);
+
+    if (role != UserRole.ADMIN
+            && !visibleUserIds.contains(userId)) {
+
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You cannot view leads assigned to this user"
+        );
+    }
+
+    return toDTOPage(
+            leadRepository.findByAssignedTo_Id(userId, pageable)
+    );
+}
 
     @Override
     @Transactional(readOnly = true)
@@ -1195,73 +1247,101 @@ private Set<Long> getVisibleUserIds(User loggedInUser) {
     // =========================================
 
 
-@Override
-@Transactional
-public LeadResponseDTO assignLead(Long leadId, Long assignedToId) {
+    @Override
+    @Transactional
+    public LeadResponseDTO assignLead(Long leadId, Long assignedToId) {
 
-    if (leadId == null || leadId <= 0
-            || assignedToId == null || assignedToId <= 0) {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Valid Lead ID and Assigned User ID are required"
-        );
-    }
+        if (leadId == null || leadId <= 0
+                || assignedToId == null || assignedToId <= 0) {
 
-    User loggedInUser = getAuthenticatedUser();
-    UserRole role = loggedInUser.getRole();
-
-    if (role != UserRole.ADMIN
-            && role != UserRole.MANAGER
-            && role != UserRole.TEAM_LEAD) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "You are not allowed to assign leads"
-        );
-    }
-
-    Lead lead = leadRepository.findById(leadId)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Lead not found"
-            ));
-
-    User assignedUser = userRepository.findById(assignedToId)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Assigned user not found"
-            ));
-
-    // ADMIN can assign to ANY user
-    if (role == UserRole.ADMIN) {
-        // No role or hierarchy restriction for ADMIN
-    } else {
-
-        if (role == UserRole.TEAM_LEAD
-                && assignedUser.getRole() != UserRole.SALES) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Team Leader can assign leads only to SALES users"
+                    "Valid Lead ID and Assigned User ID are required"
             );
         }
 
-        if (!isUnderUserHierarchy(
-                assignedUser,
-                loggedInUser.getId())) {
+        User loggedInUser = getAuthenticatedUser();
+        UserRole role = loggedInUser.getRole();
+
+        if (role != UserRole.ADMIN
+                && role != UserRole.MANAGER
+                && role != UserRole.TEAM_LEAD) {
+
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "You can assign leads only to your team members"
+                    "You are not allowed to assign leads"
             );
         }
+
+        Lead lead = leadRepository.findById(leadId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Enquiry not found"
+                ));
+
+        User assignedUser = userRepository.findById(assignedToId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Assigned user not found"
+                ));
+
+        // ADMIN can assign without hierarchy restriction
+        if (role != UserRole.ADMIN) {
+
+            Set<Long> visibleUserIds = getVisibleUserIds(loggedInUser);
+
+            // Target user must belong to the logged-in user's hierarchy
+            if (role == UserRole.TEAM_LEAD) {
+
+                if (assignedUser.getRole() != UserRole.SALES) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Team Leader can assign enquiries only to Sales Users"
+                    );
+                }
+
+                // Team Leader can assign only to direct Sales team members
+                if (!visibleUserIds.contains(assignedUser.getId())
+                        || assignedUser.getId().equals(loggedInUser.getId())) {
+
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN,
+                            "You can assign enquiries only to your own Sales team members"
+                    );
+                }
+
+            } else if (!isUnderUserHierarchy(
+                    assignedUser,
+                    loggedInUser.getId())) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You can assign enquiries only to users under your hierarchy"
+                );
+            }
+
+            // Do not allow assigning another team's already-assigned enquiry
+            Long currentAssignedUserId = lead.getAssignedTo() != null
+                    ? lead.getAssignedTo().getId()
+                    : null;
+
+            if (currentAssignedUserId != null
+                    && !visibleUserIds.contains(currentAssignedUserId)) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "You cannot reassign an enquiry belonging to another team"
+                );
+            }
+        }
+
+        lead.setAssignedTo(assignedUser);
+        lead.setUpdatedAt(LocalDateTime.now());
+
+        Lead savedLead = leadRepository.save(lead);
+
+        return LeadMapper.toResponseDTO(savedLead);
     }
-
-    lead.setAssignedTo(assignedUser);
-    lead.setUpdatedAt(LocalDateTime.now());
-
-    Lead savedLead = leadRepository.save(lead);
-
-    return LeadMapper.toResponseDTO(savedLead);
-}
-
 @Override
 @Transactional
 public LeadResponseDTO unassignLead(Long leadId) {

@@ -3,6 +3,7 @@ package com.example.demo.service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.demo.dto.OrganizationHierarchyResponseDTO;
 import com.example.demo.dto.SignupRequestDTO;
 import com.example.demo.dto.UpdateUserHierarchyRequestDTO;
 import com.example.demo.dto.UserRequestDTO;
@@ -309,7 +311,111 @@ public class UserServiceImpl implements UserService {
                 .map(this::toUserResponseDTO)
                 .toList();
     }
+    
+    
+    
+ // =========================================
+ // TEAM LEADER - ASSIGNABLE SALES USERS
+ // =========================================
+ @Override
+ @Transactional(readOnly = true)
+ public List<UserResponseDTO> getAssignableSalesUsers() {
 
+     User loggedInUser = getAuthenticatedUser();
+
+     if (loggedInUser.getRole() != UserRole.TEAM_LEAD) {
+         throw new ResponseStatusException(
+                 HttpStatus.FORBIDDEN,
+                 "Only Team Leader can access this list"
+         );
+     }
+
+     return userRepository
+             .findByReportsTo_Id(loggedInUser.getId())
+             .stream()
+             .filter(u -> u.getRole() == UserRole.SALES)
+             .filter(u -> "ACTIVE".equalsIgnoreCase(u.getStatus()))
+             .map(this::toUserResponseDTO)
+             .toList();
+ }
+//=========================================
+//TEAM LEADER - MY COMPLETE ORGANIZATION
+//=========================================
+@Override
+@Transactional(readOnly = true)
+public OrganizationHierarchyResponseDTO getMyOrganization() {
+
+  User loggedInUser = getAuthenticatedUser();
+
+  if (loggedInUser.getRole() != UserRole.TEAM_LEAD) {
+      throw new ResponseStatusException(
+              HttpStatus.FORBIDDEN,
+              "Only Team Leader can access this organization view"
+      );
+  }
+
+  // Find Manager and Admin above Team Leader
+  List<User> ancestors = new ArrayList<>();
+
+  Set<Long> visited = new HashSet<>();
+  visited.add(loggedInUser.getId());
+
+  User current = loggedInUser.getReportsTo();
+
+  while (current != null) {
+
+      // Prevent circular hierarchy
+      if (!visited.add(current.getId())) {
+          throw new ResponseStatusException(
+                  HttpStatus.CONFLICT,
+                  "Circular reporting hierarchy detected"
+          );
+      }
+
+      if (current.getRole() == UserRole.MANAGER
+              || current.getRole() == UserRole.ADMIN) {
+
+          ancestors.add(current);
+
+      } else {
+          throw new ResponseStatusException(
+                  HttpStatus.CONFLICT,
+                  "Invalid reporting hierarchy above Team Leader"
+          );
+      }
+
+      current = current.getReportsTo();
+  }
+
+  // Current chain is Manager -> Admin.
+  // Reverse it to display Admin -> Manager.
+  Collections.reverse(ancestors);
+
+  // Only direct Sales Users under this Team Leader
+  List<UserResponseDTO> teamMembers =
+          userRepository.findByReportsTo_Id(loggedInUser.getId())
+                  .stream()
+                  .filter(u -> u.getRole() == UserRole.SALES)
+                  .map(this::toUserResponseDTO)
+                  .toList();
+
+  OrganizationHierarchyResponseDTO response =
+          new OrganizationHierarchyResponseDTO();
+
+  response.setAncestors(
+          ancestors.stream()
+                  .map(this::toUserResponseDTO)
+                  .toList()
+  );
+
+  response.setCurrentUser(
+          toUserResponseDTO(loggedInUser)
+  );
+
+  response.setTeamMembers(teamMembers);
+
+  return response;
+}
     // =========================================
     // GET USER BY ID
     // =========================================

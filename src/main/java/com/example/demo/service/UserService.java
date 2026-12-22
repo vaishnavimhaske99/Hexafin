@@ -3,6 +3,7 @@ package com.example.demo.service;
 
 import java.util.List;
 
+import com.example.demo.dto.OrganizationHierarchyResponseDTO;
 import com.example.demo.dto.SignupRequestDTO;
 import com.example.demo.dto.UpdateUserHierarchyRequestDTO;
 import com.example.demo.dto.UserRequestDTO;
@@ -32,7 +33,7 @@ public interface UserService {
     UserResponseDTO deactivateUser(Long userId, String reason);
 
     UserResponseDTO reactivateUser(Long userId);
-
-    // Permanent Delete User (ADMIN only)
+    OrganizationHierarchyResponseDTO getMyOrganization();    // Permanent Delete User (ADMIN only)
     void deleteUser(Long userId);
+    List<UserResponseDTO> getAssignableSalesUsers();
 }

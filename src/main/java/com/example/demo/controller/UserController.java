@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import com.example.demo.dto.OrganizationHierarchyResponseDTO;
 import com.example.demo.dto.UpdateUserHierarchyRequestDTO;
 import com.example.demo.dto.UserRequestDTO;
 import com.example.demo.dto.UserResponseDTO;
@@ -73,12 +74,11 @@ public class UserController {
     }
 
     // ADMIN, MANAGER, TEAM_LEAD - View User by ID
-    @GetMapping("/{id}")
+    @GetMapping("/{id:[0-9]+}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD')")
     public UserResponseDTO getUserById(@PathVariable Long id) {
         return userService.getUserById(id);
     }
-
     // ADMIN - Edit User Details
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
@@ -128,5 +128,21 @@ public class UserController {
     @PreAuthorize("hasRole('ADMIN')")
     public void deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
+    }
+    
+ // =========================================
+ // TEAM LEADER - MY ORGANIZATION
+ // =========================================
+ @GetMapping("/my-organization")
+ @PreAuthorize("hasRole('TEAM_LEAD')")
+ public OrganizationHierarchyResponseDTO getMyOrganization() {
+
+     return userService.getMyOrganization();
+ }
+    
+    @GetMapping("/team/assignable-sales")
+    @PreAuthorize("hasRole('TEAM_LEAD')")
+    public List<UserResponseDTO> getAssignableSalesUsers() {
+        return userService.getAssignableSalesUsers();
     }
 }
