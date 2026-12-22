@@ -174,7 +174,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/locations/**").authenticated()
 
                         .requestMatchers("/api/notifications/**").authenticated()
-
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/users/my-organization"
+                        ).hasRole("TEAM_LEAD")
                         .anyRequest().permitAll()
                 )
 
