@@ -120,10 +120,26 @@ public class SecurityConfig {
                         ).permitAll()
 
                         // Dashboard
+                     // Dashboard APIs
                         .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/dashboard/**"
-                        ).permitAll()
+                            HttpMethod.GET,
+                            "/api/dashboard/admin"
+                        ).hasRole("ADMIN")
+
+                        .requestMatchers(
+                            HttpMethod.GET,
+                            "/api/dashboard/manager"
+                        ).hasRole("MANAGER")
+
+                        .requestMatchers(
+                            HttpMethod.GET,
+                            "/api/dashboard/team-lead"
+                        ).hasRole("TEAM_LEAD")
+
+                        .requestMatchers(
+                            HttpMethod.GET,
+                            "/api/dashboard/sales/**"
+                        ).hasAnyRole("ADMIN", "MANAGER", "TEAM_LEAD", "SALES")
 
                         // Own Profile
                         .requestMatchers(
