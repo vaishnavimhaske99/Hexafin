@@ -140,10 +140,13 @@ public interface LeadService {
             LeadImportStatus importStatus,
             Pageable pageable
     );
+    Page<LeadResponseDTO> getMyEnquiriesByCallStatus(
+    	    String callStatus,
+    	    Pageable pageable
+    	);
 
-
-    // =========================================
-    // RAW ENQUIRY COUNT
+	// =========================================
+	// RAW ENQUIRY COUNT
     // =========================================
 
     long countRawLeads();

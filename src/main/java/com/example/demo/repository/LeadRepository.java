@@ -376,4 +376,186 @@ long countConvertedCustomersInBatch(
 	        @Param("status") LeadStatus status
 	);
 
+
+
+
+@Query(
+    value = """
+        SELECT l.*
+        FROM leads l
+        WHERE
+            (
+                :includeAll = true
+                OR l.assigned_to IN (:visibleUserIds)
+                OR (
+                    :includeUnassigned = true
+                    AND l.assigned_to IS NULL
+                )
+            )
+            AND (
+                :callStatus = 'ALL'
+
+                OR (
+                    :callStatus = 'CALL_NOT_DONE'
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM lead_activities a
+                        WHERE a.lead_id = l.id
+                          AND a.type = 'CALL'
+                    )
+                )
+
+                OR (
+                    :callStatus = 'CALL_DONE'
+                    AND EXISTS (
+                        SELECT 1
+                        FROM lead_activities a
+                        WHERE a.lead_id = l.id
+                          AND a.type = 'CALL'
+                    )
+                )
+
+                OR (
+                    :callStatus IN (
+                        'CONNECTED',
+                        'NOT_CONNECTED',
+                        'CALL_BACK'
+                    )
+                    AND EXISTS (
+                        SELECT 1
+                        FROM lead_activities a
+                        WHERE a.lead_id = l.id
+                          AND a.type = 'CALL'
+                          AND NOT EXISTS (
+                              SELECT 1
+                              FROM lead_activities a2
+                              WHERE a2.lead_id = a.lead_id
+                                AND a2.type = 'CALL'
+                                AND (
+                                    a2.activity_date_time > a.activity_date_time
+                                    OR (
+                                        a2.activity_date_time = a.activity_date_time
+                                        AND a2.id > a.id
+                                    )
+                                )
+                          )
+                          AND (
+                              (
+                                  :callStatus = 'CONNECTED'
+                                  AND UPPER(a.description) REGEXP
+                                  'CALL OUTCOME: (INTERESTED|NOT INTERESTED|MORE INFORMATION REQUIRED|DISCUSS WITH FAMILY|ALREADY TAKEN LOAN|NOT ELIGIBLE) '
+                              )
+                              OR
+                              (
+                                  :callStatus = 'NOT_CONNECTED'
+                                  AND UPPER(a.description) REGEXP
+                                  'CALL OUTCOME: (NO ANSWER|BUSY|SWITCHED OFF|NOT REACHABLE|CALL REJECTED|WRONG NUMBER|INVALID NUMBER) '
+                              )
+                              OR
+                              (
+                                  :callStatus = 'CALL_BACK'
+                                  AND UPPER(a.description) REGEXP
+                                  'CALL OUTCOME: (CALLBACK REQUESTED|CALLBACK TODAY|CALLBACK TOMORROW|CALLBACK SCHEDULED|FOLLOW UP REQUIRED|BRANCH VISIT REQUESTED|DOCUMENTS REQUIRED|DOCUMENTS PROMISED|LOAN REQUIRED LATER) '
+                              )
+                          )
+                    )
+                )
+            )
+        ORDER BY l.created_at DESC, l.id DESC
+        """,
+
+    countQuery = """
+        SELECT COUNT(*)
+        FROM leads l
+        WHERE
+            (
+                :includeAll = true
+                OR l.assigned_to IN (:visibleUserIds)
+                OR (
+                    :includeUnassigned = true
+                    AND l.assigned_to IS NULL
+                )
+            )
+            AND (
+                :callStatus = 'ALL'
+
+                OR (
+                    :callStatus = 'CALL_NOT_DONE'
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM lead_activities a
+                        WHERE a.lead_id = l.id
+                          AND a.type = 'CALL'
+                    )
+                )
+
+                OR (
+                    :callStatus = 'CALL_DONE'
+                    AND EXISTS (
+                        SELECT 1
+                        FROM lead_activities a
+                        WHERE a.lead_id = l.id
+                          AND a.type = 'CALL'
+                    )
+                )
+
+                OR (
+                    :callStatus IN (
+                        'CONNECTED',
+                        'NOT_CONNECTED',
+                        'CALL_BACK'
+                    )
+                    AND EXISTS (
+                        SELECT 1
+                        FROM lead_activities a
+                        WHERE a.lead_id = l.id
+                          AND a.type = 'CALL'
+                          AND NOT EXISTS (
+                              SELECT 1
+                              FROM lead_activities a2
+                              WHERE a2.lead_id = a.lead_id
+                                AND a2.type = 'CALL'
+                                AND (
+                                    a2.activity_date_time > a.activity_date_time
+                                    OR (
+                                        a2.activity_date_time = a.activity_date_time
+                                        AND a2.id > a.id
+                                    )
+                                )
+                          )
+                          AND (
+                              (
+                                  :callStatus = 'CONNECTED'
+                                  AND UPPER(a.description) REGEXP
+                                  'CALL OUTCOME: (INTERESTED|NOT INTERESTED|MORE INFORMATION REQUIRED|DISCUSS WITH FAMILY|ALREADY TAKEN LOAN|NOT ELIGIBLE) '
+                              )
+                              OR
+                              (
+                                  :callStatus = 'NOT_CONNECTED'
+                                  AND UPPER(a.description) REGEXP
+                                  'CALL OUTCOME: (NO ANSWER|BUSY|SWITCHED OFF|NOT REACHABLE|CALL REJECTED|WRONG NUMBER|INVALID NUMBER) '
+                              )
+                              OR
+                              (
+                                  :callStatus = 'CALL_BACK'
+                                  AND UPPER(a.description) REGEXP
+                                  'CALL OUTCOME: (CALLBACK REQUESTED|CALLBACK TODAY|CALLBACK TOMORROW|CALLBACK SCHEDULED|FOLLOW UP REQUIRED|BRANCH VISIT REQUESTED|DOCUMENTS REQUIRED|DOCUMENTS PROMISED|LOAN REQUIRED LATER) '
+                              )
+                          )
+                    )
+                )
+            )
+        """,
+    nativeQuery = true
+)
+Page<Lead> findMyEnquiriesByCallStatus(
+    @Param("callStatus") String callStatus,
+    @Param("visibleUserIds") List<Long> visibleUserIds,
+    @Param("includeAll") boolean includeAll,
+    @Param("includeUnassigned") boolean includeUnassigned,
+    Pageable pageable
+);
+
+
+
 }

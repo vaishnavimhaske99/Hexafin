@@ -907,4 +907,30 @@ public ResponseEntity<?> deleteImportBatch(
 
         return ResponseEntity.ok(response);
     }
+
+@GetMapping("/my-enquiries/call-status")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
+public Page<LeadResponseDTO> getMyEnquiriesByCallStatus(
+        @RequestParam String callStatus,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "25") int size) {
+
+    if (page < 0 || size < 1 || size > 100) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Invalid pagination parameters"
+        );
+    }
+
+    Pageable pageable = PageRequest.of(
+            page,
+            size,
+            Sort.by(Sort.Direction.DESC, "createdAt")
+    );
+
+    return leadService.getMyEnquiriesByCallStatus(
+            callStatus,
+            pageable
+    );
+}
 }

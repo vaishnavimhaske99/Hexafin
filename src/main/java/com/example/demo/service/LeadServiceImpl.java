@@ -389,6 +389,99 @@ public Page<LeadResponseDTO> getFilteredLeads(
     return toDTOPage(leads);
 }
 
+//=========================================
+//MY ENQUIRIES - CALL STATUS FILTER
+//=========================================
+
+@Override
+@Transactional(readOnly = true)
+public Page<LeadResponseDTO> getMyEnquiriesByCallStatus(
+     String callStatus,
+     Pageable pageable) {
+
+ User loggedInUser = getAuthenticatedUser();
+
+ if (loggedInUser.getRole() == null) {
+     throw new ResponseStatusException(
+             HttpStatus.FORBIDDEN,
+             "User role is not configured"
+     );
+ }
+
+ if (callStatus == null || callStatus.isBlank()) {
+     throw new ResponseStatusException(
+             HttpStatus.BAD_REQUEST,
+             "Call status is required"
+     );
+ }
+
+ callStatus = callStatus.trim().toUpperCase(Locale.ROOT);
+
+ if (!List.of(
+	        "ALL",
+	        "CALL_NOT_DONE",
+	        "CONNECTED",
+	        "NOT_CONNECTED",
+	        "CALL_BACK"
+	).contains(callStatus)) {
+     throw new ResponseStatusException(
+             HttpStatus.BAD_REQUEST,
+             "Invalid call status"
+     );
+ }
+
+ UserRole role = loggedInUser.getRole();
+
+ boolean includeAll = false;
+ boolean includeUnassigned = false;
+
+ List<Long> visibleUserIds;
+
+ switch (role) {
+
+     case ADMIN:
+         includeAll = true;
+         includeUnassigned = true;
+         visibleUserIds = Collections.singletonList(-1L);
+         break;
+
+     case MANAGER:
+         visibleUserIds = new ArrayList<>(
+                 getVisibleUserIds(loggedInUser)
+         );
+         includeUnassigned = true;
+         break;
+
+     case TEAM_LEAD:
+     case SALES:
+         visibleUserIds = new ArrayList<>(
+                 getVisibleUserIds(loggedInUser)
+         );
+         includeUnassigned = false;
+         break;
+
+     default:
+         throw new ResponseStatusException(
+                 HttpStatus.FORBIDDEN,
+                 "You are not authorized to view enquiries"
+         );
+ }
+
+ if (visibleUserIds.isEmpty() && !includeAll) {
+     return Page.empty(pageable);
+ }
+
+ Page<Lead> leads = leadRepository.findMyEnquiriesByCallStatus(
+         callStatus,
+         visibleUserIds,
+         includeAll,
+         includeUnassigned,
+         pageable
+ );
+
+ return toDTOPage(leads);
+}
+
     // =========================================
     // GET LEADS ASSIGNED TO A USER
     // =========================================
