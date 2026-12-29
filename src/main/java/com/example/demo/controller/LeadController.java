@@ -441,7 +441,7 @@ public ResponseEntity<?> bulkUnassignLeads(
  // AUTOMATIC LEAD STATUS UPDATE
  // =========================================
 
- @PutMapping("/{id:\\d+}/call-outcome")
+    @PutMapping("/{id}/call-outcome")
  @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
  public LeadResponseDTO updateCallOutcome(
          @PathVariable Long id,
