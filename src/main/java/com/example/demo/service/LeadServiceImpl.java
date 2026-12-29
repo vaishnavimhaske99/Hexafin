@@ -33,10 +33,12 @@ import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.Lead;
 import com.example.demo.entity.LeadImportStatus;
 import com.example.demo.entity.LeadStatus;
+import com.example.demo.entity.LeadStatusHistory;
 import com.example.demo.entity.User;
 import com.example.demo.entity.UserRole;
 import com.example.demo.mapper.LeadMapper;
 import com.example.demo.repository.LeadRepository;
+import com.example.demo.repository.LeadStatusHistoryRepository;
 import com.example.demo.repository.UserRepository;
 
 @Service
@@ -50,17 +52,18 @@ public class LeadServiceImpl implements LeadService {
     private final LeadRepository leadRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
-
+    private final LeadStatusHistoryRepository leadStatusHistoryRepository;
     public LeadServiceImpl(
             LeadRepository leadRepository,
             UserRepository userRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            LeadStatusHistoryRepository leadStatusHistoryRepository) {
 
         this.leadRepository = leadRepository;
         this.userRepository = userRepository;
         this.notificationService = notificationService;
+        this.leadStatusHistoryRepository = leadStatusHistoryRepository;
     }
-
     // =========================================
     // DEFAULT PAGINATION
     // =========================================
@@ -688,7 +691,52 @@ public Page<LeadResponseDTO> getLeadsByAssignedTo(
 
         return LeadMapper.toResponseDTO(lead);
     }
+ // =========================================
+ // AUTOMATIC LEAD STATUS MAPPING
+ // =========================================
 
+ private LeadStatus getAutomaticLeadStatus(LeadStatus callStatus) {
+
+     if (callStatus == null) {
+         return null;
+     }
+
+     switch (callStatus) {
+
+         case INTERESTED:
+             return LeadStatus.QUALIFIED;
+
+         case NOT_INTERESTED:
+         case ALREADY_TAKEN_LOAN:
+         case NOT_ELIGIBLE:
+         case WRONG_NUMBER:
+         case INVALID_NUMBER:
+             return LeadStatus.LOST;
+
+         case CALLBACK_REQUESTED:
+         case CALLBACK_TODAY:
+         case CALLBACK_TOMORROW:
+         case CALLBACK_SCHEDULED:
+         case FOLLOW_UP_REQUIRED:
+         case MORE_INFORMATION_REQUIRED:
+         case DISCUSS_WITH_FAMILY:
+         case BRANCH_VISIT_REQUESTED:
+         case DOCUMENTS_REQUIRED:
+         case DOCUMENTS_PROMISED:
+         case LOAN_REQUIRED_LATER:
+             return LeadStatus.FOLLOW_UP;
+
+         case NO_ANSWER:
+         case BUSY:
+         case SWITCHED_OFF:
+         case NOT_REACHABLE:
+         case CALL_REJECTED:
+             return LeadStatus.CONTACTED;
+
+         default:
+             return null;
+     }
+ }
     // =========================================
     // UPDATE LEAD
     // =========================================
@@ -1242,7 +1290,70 @@ public Page<LeadResponseDTO> getLeadsByAssignedTo(
         ).getContent();
     }
 
-    // =========================================
+    
+ // =========================================
+ // UPDATE CALL OUTCOME
+ // AUTOMATIC LEAD STATUS UPDATE
+ // =========================================
+
+    @Override
+    @Transactional
+    public LeadResponseDTO updateCallOutcome(
+            Long leadId,
+            LeadStatus callOutcome) {
+
+        if (leadId == null || leadId <= 0 || callOutcome == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Valid Lead ID and Call Outcome are required"
+            );
+        }
+
+        // Check user access
+        getLeadById(leadId);
+
+        User loggedInUser = getAuthenticatedUser();
+
+        Lead lead = leadRepository.findById(leadId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Lead not found"
+                ));
+
+        LeadStatus newStatus = getAutomaticLeadStatus(callOutcome);
+
+        if (newStatus == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "This status is not a valid call outcome"
+            );
+        }
+
+        LeadStatus oldStatus = lead.getStatus();
+        LocalDateTime now = LocalDateTime.now();
+
+        // Save history only when status changes
+        if (oldStatus != newStatus) {
+
+            LeadStatusHistory history = new LeadStatusHistory();
+
+            history.setLead(lead);
+            history.setOldStatus(oldStatus);
+            history.setNewStatus(newStatus);
+            history.setChangedBy(loggedInUser);
+            history.setChangedAt(now);
+
+            leadStatusHistoryRepository.save(history);
+        }
+
+        // Update main lead status
+        lead.setStatus(newStatus);
+        lead.setUpdatedAt(now);
+
+        Lead savedLead = leadRepository.save(lead);
+
+        return LeadMapper.toResponseDTO(savedLead);
+    } // =========================================
     // ASSIGN LEAD
     // =========================================
 

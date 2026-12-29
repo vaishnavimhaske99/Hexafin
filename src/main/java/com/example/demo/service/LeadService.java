@@ -11,6 +11,7 @@ import com.example.demo.dto.LeadFilterDTO;
 import com.example.demo.dto.LeadRequestDTO;
 import com.example.demo.dto.LeadResponseDTO;
 import com.example.demo.entity.LeadImportStatus;
+import com.example.demo.entity.LeadStatus;
 
 public interface LeadService {
 
@@ -19,7 +20,11 @@ public interface LeadService {
     // =========================================
 
     LeadResponseDTO createLead(LeadRequestDTO request);
-
+    LeadResponseDTO updateCallOutcome(
+            Long leadId,
+            LeadStatus callOutcome
+    );
+    
 
     // =========================================
     // ALL LEADS

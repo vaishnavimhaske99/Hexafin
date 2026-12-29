@@ -436,7 +436,44 @@ public ResponseEntity<?> bulkUnassignLeads(
 
         return leadService.assignLead(leadId, assignedToId);
     }
+ // =========================================
+ // UPDATE CALL OUTCOME
+ // AUTOMATIC LEAD STATUS UPDATE
+ // =========================================
 
+ @PutMapping("/{id:\\d+}/call-outcome")
+ @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'TEAM_LEAD', 'SALES')")
+ public LeadResponseDTO updateCallOutcome(
+         @PathVariable Long id,
+         @RequestBody Map<String, String> request) {
+
+     if (request == null || request.get("callOutcome") == null
+             || request.get("callOutcome").isBlank()) {
+
+         throw new ResponseStatusException(
+                 HttpStatus.BAD_REQUEST,
+                 "Call outcome is required"
+         );
+     }
+
+     LeadStatus callOutcome;
+
+     try {
+         callOutcome = LeadStatus.valueOf(
+                 request.get("callOutcome").trim().toUpperCase()
+         );
+
+     } catch (IllegalArgumentException e) {
+
+         throw new ResponseStatusException(
+                 HttpStatus.BAD_REQUEST,
+                 "Invalid call outcome"
+         );
+     }
+
+     return leadService.updateCallOutcome(id, callOutcome);
+ }
+ 
     // =========================================
     // BULK ASSIGN / REASSIGN LEADS
     // =========================================

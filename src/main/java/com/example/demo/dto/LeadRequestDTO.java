@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.example.demo.entity.LeadSource;
+import com.example.demo.entity.LeadStatus;
 import com.example.demo.entity.LoanProductType;
 
 import jakarta.validation.constraints.NotBlank;
@@ -29,7 +30,7 @@ public class LeadRequestDTO {
     private LeadSource source;
 
     private LoanProductType product;
-
+    private LeadStatus status;
    
     private String description;
 
@@ -143,5 +144,12 @@ public class LeadRequestDTO {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+    public LeadStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(LeadStatus status) {
+        this.status = status;
     }
 }
