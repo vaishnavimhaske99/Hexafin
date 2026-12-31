@@ -31,7 +31,7 @@ public interface UserService {
     );
 
     UserResponseDTO deactivateUser(Long userId, String reason);
-
+    int transferTeam(Long sourceSupervisorId, Long targetSupervisorId);
     UserResponseDTO reactivateUser(Long userId);
     OrganizationHierarchyResponseDTO getMyOrganization();    // Permanent Delete User (ADMIN only)
     void deleteUser(Long userId);

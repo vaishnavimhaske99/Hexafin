@@ -3,11 +3,13 @@ package com.example.demo.controller;
 
 import java.util.List;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.demo.dto.OrganizationHierarchyResponseDTO;
+import com.example.demo.dto.TransferTeamRequestDTO;
 import com.example.demo.dto.UpdateUserHierarchyRequestDTO;
 import com.example.demo.dto.UserRequestDTO;
 import com.example.demo.dto.UserResponseDTO;
@@ -129,7 +131,27 @@ public class UserController {
     public void deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
     }
-    
+ // =========================================
+ // ADMIN - TRANSFER COMPLETE TEAM
+ // =========================================
+ @PutMapping("/{id}/transfer-team")
+ @PreAuthorize("hasRole('ADMIN')")
+ public ResponseEntity<?> transferTeam(
+         @PathVariable Long id,
+         @Valid @RequestBody TransferTeamRequestDTO request) {
+
+     int transferredCount = userService.transferTeam(
+             id,
+             request.getTargetSupervisorId()
+     );
+
+     return ResponseEntity.ok(
+             java.util.Map.of(
+                     "message", "Team transferred successfully.",
+                     "transferredCount", transferredCount
+             )
+     );
+ }
  // =========================================
  // TEAM LEADER - MY ORGANIZATION
  // =========================================

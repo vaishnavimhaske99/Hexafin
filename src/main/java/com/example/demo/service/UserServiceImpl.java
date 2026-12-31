@@ -986,6 +986,111 @@ public OrganizationHierarchyResponseDTO getMyOrganization() {
 
         return dto;
     }
+    
+
+@Override
+public int transferTeam(
+        Long sourceSupervisorId,
+        Long targetSupervisorId) {
+
+    if (sourceSupervisorId == null || targetSupervisorId == null) {
+        throw new IllegalArgumentException(
+                "Both supervisor IDs are required.");
+    }
+
+    if (sourceSupervisorId.equals(targetSupervisorId)) {
+        throw new IllegalArgumentException(
+                "Cannot transfer team to the same supervisor.");
+    }
+
+    User sourceSupervisor = userRepository.findById(sourceSupervisorId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Current supervisor not found."));
+
+    User targetSupervisor = userRepository.findById(targetSupervisorId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "New supervisor not found."));
+
+    // Only MANAGER and TEAM_LEAD can transfer teams
+    if (sourceSupervisor.getRole() != UserRole.MANAGER
+            && sourceSupervisor.getRole() != UserRole.TEAM_LEAD) {
+
+        throw new IllegalArgumentException(
+                "Only MANAGER or TEAM_LEAD can transfer a team.");
+    }
+
+    // Both supervisors must have the same role
+    if (sourceSupervisor.getRole() != targetSupervisor.getRole()) {
+        throw new IllegalArgumentException(
+                "New supervisor must have the same role as current supervisor.");
+    }
+
+    if (!"ACTIVE".equalsIgnoreCase(sourceSupervisor.getStatus())) {
+        throw new IllegalArgumentException(
+                "Current supervisor is inactive.");
+    }
+
+    if (!"ACTIVE".equalsIgnoreCase(targetSupervisor.getStatus())) {
+        throw new IllegalArgumentException(
+                "New supervisor is inactive.");
+    }
+
+    // Get only direct reporting members
+    List<User> teamMembers =
+            userRepository.findByReportsTo_Id(sourceSupervisorId);
+
+    if (teamMembers.isEmpty()) {
+        throw new IllegalArgumentException(
+                "No team members available for transfer.");
+    }
+
+    User loggedInUser = getAuthenticatedUser();
+
+    LocalDateTime now = LocalDateTime.now();
+
+    for (User member : teamMembers) {
+
+        // Validate hierarchy compatibility
+        validateParentRole(member.getRole(), targetSupervisor);
+
+        // Close previous supervisor history
+        historyRepository
+                .findByUserIdAndEndedAtIsNull(member.getId())
+                .ifPresent(oldRecord -> {
+                    oldRecord.setEndedAt(now);
+                    historyRepository.save(oldRecord);
+                });
+
+        // Create new supervisor history
+        UserSupervisorHistory newRecord =
+                new UserSupervisorHistory();
+
+        newRecord.setUser(member);
+        newRecord.setSupervisor(targetSupervisor);
+        newRecord.setAssignedAt(now);
+        newRecord.setChangedBy(loggedInUser);
+        newRecord.setReason(
+                "Complete Team Transfer from "
+                + sourceSupervisor.getFirstName()
+                + " " + sourceSupervisor.getLastName()
+                + " to "
+                + targetSupervisor.getFirstName()
+                + " " + targetSupervisor.getLastName()
+        );
+
+        historyRepository.save(newRecord);
+
+        // Update reporting relationship
+        member.setReportsTo(targetSupervisor);
+    }
+
+    userRepository.saveAll(teamMembers);
+
+    return teamMembers.size();
+}
+
 
     // =========================================
     // VALIDATE PARENT ROLE
