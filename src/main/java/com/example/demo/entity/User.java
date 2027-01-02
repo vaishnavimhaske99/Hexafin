@@ -1,6 +1,7 @@
 
 package com.example.demo.entity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
@@ -48,7 +49,79 @@ public class User {
     @Column(name = "deactivation_reason")
     private String deactivationReason;
 
-    // Getters & Setters
+    @Column(name = "employee_code", unique = true, length = 30)
+    private String employeeCode;
+ 
+
+    @Column(name = "profile_photo_url", length = 500)
+    private String profilePhotoUrl;
+
+    @Column(name = "designation", length = 100)
+    private String designation;
+
+    @Column(name = "department", length = 100)
+    private String department;
+
+    @Column(name = "joining_date")
+    private LocalDate joiningDate;
+
+    @Column(name = "employment_type", length = 30)
+    private String employmentType;
+
+    @Column(name = "alternate_mobile")
+    private String alternateMobile;
+
+    @Column(name = "work_location")
+    private String workLocation;
+    public String getEmployeeCode() {
+		return employeeCode;
+	}
+	public void setEmployeeCode(String employeeCode) {
+		this.employeeCode = employeeCode;
+	}
+	public String getProfilePhotoUrl() {
+		return profilePhotoUrl;
+	}
+	public void setProfilePhotoUrl(String profilePhotoUrl) {
+		this.profilePhotoUrl = profilePhotoUrl;
+	}
+	public String getDesignation() {
+		return designation;
+	}
+	public void setDesignation(String designation) {
+		this.designation = designation;
+	}
+	public String getDepartment() {
+		return department;
+	}
+	public void setDepartment(String department) {
+		this.department = department;
+	}
+	public LocalDate getJoiningDate() {
+		return joiningDate;
+	}
+	public void setJoiningDate(LocalDate joiningDate) {
+		this.joiningDate = joiningDate;
+	}
+	public String getEmploymentType() {
+		return employmentType;
+	}
+	public void setEmploymentType(String employmentType) {
+		this.employmentType = employmentType;
+	}
+	public String getAlternateMobile() {
+		return alternateMobile;
+	}
+	public void setAlternateMobile(String alternateMobile) {
+		this.alternateMobile = alternateMobile;
+	}
+	public String getWorkLocation() {
+		return workLocation;
+	}
+	public void setWorkLocation(String workLocation) {
+		this.workLocation = workLocation;
+	}
+	// Getters & Setters
     public LocalDateTime getDeactivatedAt() { return deactivatedAt; }
     public void setDeactivatedAt(LocalDateTime deactivatedAt) { this.deactivatedAt = deactivatedAt; }
     public String getDeactivationReason() { return deactivationReason; }

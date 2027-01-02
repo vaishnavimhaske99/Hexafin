@@ -1,6 +1,8 @@
 
 package com.example.demo.dto;
 
+import java.time.LocalDate;
+
 public class UserResponseDTO {
 
     private Long id;
@@ -10,8 +12,20 @@ public class UserResponseDTO {
     private String mobile;
     private String status;
     private String role;
+
+    // Reporting hierarchy
     private Long reportsToId;
     private String reportsToName;
+
+    // Employee information
+    private String employeeCode;
+    private String profilePhotoUrl;
+    private String designation;
+    private String department;
+    private LocalDate joiningDate;
+    private String employmentType;
+    private String alternateMobile;
+    private String workLocation;
 
     public UserResponseDTO() {
     }
@@ -59,9 +73,9 @@ public class UserResponseDTO {
     public String getStatus() {
         return status;
     }
-	
+
     public void setStatus(String status) {
-    	this.status = status;
+        this.status = status;
     }
 
     public String getRole() {
@@ -71,7 +85,7 @@ public class UserResponseDTO {
     public void setRole(String role) {
         this.role = role;
     }
-    
+
     public Long getReportsToId() {
         return reportsToId;
     }
@@ -86,5 +100,69 @@ public class UserResponseDTO {
 
     public void setReportsToName(String reportsToName) {
         this.reportsToName = reportsToName;
+    }
+
+    public String getEmployeeCode() {
+        return employeeCode;
+    }
+
+    public void setEmployeeCode(String employeeCode) {
+        this.employeeCode = employeeCode;
+    }
+
+    public String getProfilePhotoUrl() {
+        return profilePhotoUrl;
+    }
+
+    public void setProfilePhotoUrl(String profilePhotoUrl) {
+        this.profilePhotoUrl = profilePhotoUrl;
+    }
+
+    public String getDesignation() {
+        return designation;
+    }
+
+    public void setDesignation(String designation) {
+        this.designation = designation;
+    }
+
+    public String getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(String department) {
+        this.department = department;
+    }
+
+    public LocalDate getJoiningDate() {
+        return joiningDate;
+    }
+
+    public void setJoiningDate(LocalDate joiningDate) {
+        this.joiningDate = joiningDate;
+    }
+
+    public String getEmploymentType() {
+        return employmentType;
+    }
+
+    public void setEmploymentType(String employmentType) {
+        this.employmentType = employmentType;
+    }
+
+    public String getAlternateMobile() {
+        return alternateMobile;
+    }
+
+    public void setAlternateMobile(String alternateMobile) {
+        this.alternateMobile = alternateMobile;
+    }
+
+    public String getWorkLocation() {
+        return workLocation;
+    }
+
+    public void setWorkLocation(String workLocation) {
+        this.workLocation = workLocation;
     }
 }

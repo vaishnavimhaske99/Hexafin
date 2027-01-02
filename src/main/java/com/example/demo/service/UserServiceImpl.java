@@ -8,7 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-
+import java.io.ByteArrayInputStream;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -34,7 +34,17 @@ import com.example.demo.repository.RoleRepository;
 import com.example.demo.repository.UserLocationRepository;
 import com.example.demo.repository.UserRepository;
 import com.example.demo.repository.UserSupervisorHistoryRepository;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.UUID;
 
+import javax.imageio.ImageIO;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.multipart.MultipartFile;
 @Service
 @Transactional
 public class UserServiceImpl implements UserService {
@@ -71,7 +81,8 @@ public class UserServiceImpl implements UserService {
         this.conversationRepository = conversationRepository;
         this.userLocationRepository = userLocationRepository;
     }
-
+    @Value("${app.upload.profile-dir:uploads/profile-photos}")
+    private String profilePhotoDirectory;
     // =========================================
     // AUTHENTICATED USER HELPER
     // =========================================
@@ -166,7 +177,13 @@ public class UserServiceImpl implements UserService {
         user.setStatus("ACTIVE");
         user.setRole(selectedRole);
         user.setRoleEntity(roleEntity);
-
+        user.setEmployeeCode(normalizeName(request.getEmployeeCode()));
+        user.setDesignation(normalizeName(request.getDesignation()));
+        user.setDepartment(normalizeName(request.getDepartment()));
+        user.setJoiningDate(request.getJoiningDate());
+        user.setEmploymentType(normalizeName(request.getEmploymentType()));
+        user.setAlternateMobile(normalizeMobile(request.getAlternateMobile()));
+        user.setWorkLocation(normalizeName(request.getWorkLocation()));
         return toUserResponseDTO(userRepository.save(user));
     }
 
@@ -564,7 +581,13 @@ public OrganizationHierarchyResponseDTO getMyOrganization() {
         user.setLastName(normalizeName(request.getLastName()));
         user.setEmail(email);
         user.setMobile(mobile);
-
+        user.setEmployeeCode(normalizeName(request.getEmployeeCode()));
+        user.setDesignation(normalizeName(request.getDesignation()));
+        user.setDepartment(normalizeName(request.getDepartment()));
+        user.setJoiningDate(request.getJoiningDate());
+        user.setEmploymentType(normalizeName(request.getEmploymentType()));
+        user.setAlternateMobile(normalizeMobile(request.getAlternateMobile()));
+        user.setWorkLocation(normalizeName(request.getWorkLocation()));
         return toUserResponseDTO(userRepository.save(user));
     }
 
@@ -609,6 +632,236 @@ public OrganizationHierarchyResponseDTO getMyOrganization() {
         return toUserResponseDTO(userRepository.save(user));
     }
 
+    
+ // =========================================
+ // CREATE USER WITH PROFILE PHOTO
+ // =========================================
+ @Override
+ public UserResponseDTO createUserWithPhoto(
+         UserRequestDTO request,
+         MultipartFile photo) {
+
+     UserResponseDTO response = createUser(request);
+
+     if (photo == null || photo.isEmpty()) {
+         return response;
+     }
+
+     return updateProfilePhoto(response.getId(), photo);
+ }
+
+ // =========================================
+ // UPDATE USER WITH PROFILE PHOTO
+ // =========================================
+ @Override
+ public UserResponseDTO updateUserWithPhoto(
+         Long userId,
+         UserRequestDTO request,
+         MultipartFile photo) {
+
+     updateUser(userId, request);
+
+     if (photo == null || photo.isEmpty()) {
+
+         User updatedUser = userRepository.findById(userId)
+                 .orElseThrow(() -> new ResponseStatusException(
+                         HttpStatus.NOT_FOUND,
+                         "User not found."));
+
+         return toUserResponseDTO(updatedUser);
+     }
+
+     return updateProfilePhoto(userId, photo);
+ }
+ // =========================================
+ // UPDATE PROFILE PHOTO
+ // =========================================
+ @Override
+ public UserResponseDTO updateProfilePhoto(
+         Long userId,
+         MultipartFile photo) {
+
+     if (userId == null || userId <= 0) {
+         throw new IllegalArgumentException("Invalid User ID.");
+     }
+
+     validateProfilePhoto(photo);
+
+     User user = userRepository.findById(userId)
+             .orElseThrow(() -> new ResponseStatusException(
+                     HttpStatus.NOT_FOUND,
+                     "User not found."));
+
+     String oldPhotoUrl = user.getProfilePhotoUrl();
+
+     try {
+         Path uploadDirectory = Paths.get(profilePhotoDirectory)
+                 .toAbsolutePath()
+                 .normalize();
+
+         Files.createDirectories(uploadDirectory);
+
+         String extension = "image/png".equals(photo.getContentType())
+                 ? ".png" : ".jpg";
+
+         String fileName = UUID.randomUUID() + extension;
+
+         Path targetPath = uploadDirectory.resolve(fileName).normalize();
+
+         if (!targetPath.startsWith(uploadDirectory)) {
+             throw new ResponseStatusException(
+                     HttpStatus.BAD_REQUEST,
+                     "Invalid photo file path.");
+         }
+
+         Files.copy(
+                 photo.getInputStream(),
+                 targetPath,
+                 StandardCopyOption.REPLACE_EXISTING
+         );
+
+         user.setProfilePhotoUrl(
+                 "/uploads/profile-photos/" + fileName
+         );
+
+         userRepository.save(user);
+
+         // Delete previous photo only after new photo is saved.
+         deleteStoredProfilePhoto(oldPhotoUrl);
+
+         return toUserResponseDTO(user);
+
+     } catch (IOException ex) {
+         throw new ResponseStatusException(
+                 HttpStatus.INTERNAL_SERVER_ERROR,
+                 "Unable to upload profile photo.",
+                 ex
+         );
+     }
+ }
+ private void deleteStoredProfilePhoto(String photoUrl) {
+
+	    if (photoUrl == null || photoUrl.isBlank()) {
+	        return;
+	    }
+
+	    String prefix = "/uploads/profile-photos/";
+
+	    if (!photoUrl.startsWith(prefix)) {
+	        return;
+	    }
+
+	    String fileName = photoUrl.substring(prefix.length());
+
+	    if (fileName.isBlank()
+	            || fileName.contains("/")
+	            || fileName.contains("\\")
+	            || fileName.contains("..")) {
+	        return;
+	    }
+
+	    try {
+
+	        Path uploadDirectory = Paths.get(profilePhotoDirectory)
+	                .toAbsolutePath()
+	                .normalize();
+
+	        Path filePath = uploadDirectory.resolve(fileName).normalize();
+
+	        if (filePath.startsWith(uploadDirectory)) {
+	            Files.deleteIfExists(filePath);
+	        }
+
+	    } catch (IOException ex) {
+
+	        // Ignore old photo deletion failure.
+	    }
+	}
+
+ // =========================================
+ // REMOVE PROFILE PHOTO
+ // =========================================
+ @Override
+ public UserResponseDTO removeProfilePhoto(Long userId) {
+
+     if (userId == null || userId <= 0) {
+         throw new IllegalArgumentException("Invalid User ID.");
+     }
+
+     User user = userRepository.findById(userId)
+             .orElseThrow(() -> new ResponseStatusException(
+                     HttpStatus.NOT_FOUND,
+                     "User not found."));
+
+     String oldPhotoUrl = user.getProfilePhotoUrl();
+
+     user.setProfilePhotoUrl(null);
+     userRepository.save(user);
+
+     deleteStoredProfilePhoto(oldPhotoUrl);
+
+     return toUserResponseDTO(user);
+ }private void validateProfilePhoto(MultipartFile photo) {
+
+	    if (photo == null || photo.isEmpty()) {
+	        throw new IllegalArgumentException(
+	                "Profile photo is required.");
+	    }
+
+	    if (photo.getSize() > 2 * 1024 * 1024) {
+	        throw new IllegalArgumentException(
+	                "Profile photo size must not exceed 2 MB.");
+	    }
+
+	    String contentType = photo.getContentType();
+
+	    if (!"image/png".equalsIgnoreCase(contentType)
+	            && !"image/jpeg".equalsIgnoreCase(contentType)) {
+
+	        throw new IllegalArgumentException(
+	                "Only PNG, JPG and JPEG images are allowed.");
+	    }
+
+	    try {
+
+	        byte[] bytes = photo.getBytes();
+
+	        boolean validPng =
+	                bytes.length >= 8
+	                && (bytes[0] & 0xFF) == 0x89
+	                && bytes[1] == 0x50
+	                && bytes[2] == 0x4E
+	                && bytes[3] == 0x47;
+
+	        boolean validJpeg =
+	                bytes.length >= 3
+	                && (bytes[0] & 0xFF) == 0xFF
+	                && (bytes[1] & 0xFF) == 0xD8
+	                && (bytes[2] & 0xFF) == 0xFF;
+
+	        if (!validPng && !validJpeg) {
+	            throw new IllegalArgumentException(
+	                    "Invalid image file.");
+	        }
+
+	        if (("image/png".equalsIgnoreCase(contentType) && !validPng)
+	                || ("image/jpeg".equalsIgnoreCase(contentType) && !validJpeg)) {
+
+	            throw new IllegalArgumentException(
+	                    "Image format does not match file content.");
+	        }
+
+	        if (ImageIO.read(new ByteArrayInputStream(bytes)) == null) {
+	            throw new IllegalArgumentException(
+	                    "Uploaded file is not a valid image.");
+	        }
+
+	    } catch (IOException ex) {
+
+	        throw new IllegalArgumentException(
+	                "Unable to read profile photo.");
+	    }
+	}
     // =========================================
     // UPDATE HIERARCHY WITH HISTORY
     // =========================================
@@ -958,25 +1211,34 @@ public OrganizationHierarchyResponseDTO getMyOrganization() {
         dto.setMobile(user.getMobile());
         dto.setStatus(user.getStatus());
 
+        // Employee profile details
+        dto.setEmployeeCode(user.getEmployeeCode());
+        dto.setProfilePhotoUrl(user.getProfilePhotoUrl());
+        dto.setDesignation(user.getDesignation());
+        dto.setDepartment(user.getDepartment());
+        dto.setJoiningDate(user.getJoiningDate());
+        dto.setEmploymentType(user.getEmploymentType());
+        dto.setAlternateMobile(user.getAlternateMobile());
+        dto.setWorkLocation(user.getWorkLocation());
+
         dto.setRole(
                 user.getRole() != null
                         ? user.getRole().name()
-                        : null);
+                        : null
+        );
 
         if (user.getReportsTo() != null) {
 
             dto.setReportsToId(user.getReportsTo().getId());
 
-            String firstName =
-                    user.getReportsTo().getFirstName();
-
-            String lastName =
-                    user.getReportsTo().getLastName();
+            String firstName = user.getReportsTo().getFirstName();
+            String lastName = user.getReportsTo().getLastName();
 
             dto.setReportsToName(
                     ((firstName != null) ? firstName : "")
                     + " "
-                    + ((lastName != null) ? lastName : ""));
+                    + ((lastName != null) ? lastName : "")
+            );
 
         } else {
 
@@ -986,8 +1248,6 @@ public OrganizationHierarchyResponseDTO getMyOrganization() {
 
         return dto;
     }
-    
-
 @Override
 public int transferTeam(
         Long sourceSupervisorId,
